@@ -1,0 +1,3257 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Simulador 3D + Realidad Aumentada (WebXR) — Filtro Prensa V22</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #f1f5f9;
+      color: #0f172a;
+      overflow: hidden;
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: rgba(226, 232, 240, 0.7); }
+    ::-webkit-scrollbar-thumb { background: #94a3b8; border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: #64748b; }
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 5px;
+      background: #cbd5e1;
+      border-radius: 999px;
+      outline: none;
+      border: 1px solid #94a3b8;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      background: #0284c7;
+      cursor: pointer;
+      border: 2px solid #ffffff;
+      box-shadow: 0 1px 4px rgba(2, 132, 199, 0.55);
+      transition: transform 0.15s;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+    .callout-label {
+      position: absolute;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      transition: opacity 0.2s;
+      z-index: 8;
+    }
+  </style>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+  <style>
+    /* Portada de inicio idéntica al estilo de presentación */
+    #portal-screen {
+      background: linear-gradient(180deg, #e8f1f8 0%, #f4f8fb 100%);
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+    }
+    .hiro-marker-svg {
+      width: 196px;
+      height: 196px;
+      display: block;
+      margin: 0 auto;
+    }
+  </style>
+</head>
+<body class="flex flex-col h-screen w-screen select-none">
+  <!-- PANTALLA PORTADA DE INICIO (ESTILO PRESENTACIÓN RA + 3D) -->
+  <div id="portal-screen" class="fixed inset-0 z-50 overflow-y-auto flex items-center justify-center p-4 sm:p-8">
+    <div class="w-full max-w-4xl mx-auto">
+      <div class="inline-block bg-[#0f3d68] text-white text-[11px] font-extrabold tracking-wider uppercase px-3 py-1 rounded-full mb-4 shadow-sm">
+        ING. QUÍMICA · FILTRACIÓN · V22
+      </div>
+
+      <h1 class="text-2xl sm:text-4xl font-extrabold text-slate-900 tracking-tight mb-3">
+        Simulador del filtro prensa de placas y marcos
+      </h1>
+
+      <p class="text-sm sm:text-base text-slate-600 leading-relaxed max-w-3xl mb-6">
+        Elige cómo quieres verlo. Con la cámara, el filtro aparece sobre el marcador Hiro (realidad aumentada).
+        Sin cámara, se ve en 3D en la pantalla y lo puedes girar con el dedo o el mouse. En los dos modos tienes
+        el botón <strong class="text-slate-800">PAUSA</strong> y todas las variables.
+      </p>
+
+      <!-- DOS BOTONES PRINCIPALES -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-6">
+        <button onclick="launchSimulatorMode('ra')"
+          class="text-left bg-[#0284c7] hover:bg-[#0369a1] active:scale-[0.99] text-white rounded-2xl p-5 shadow-lg transition flex flex-col justify-center cursor-pointer">
+          <div class="flex items-center gap-2.5 text-lg sm:text-xl font-extrabold mb-1">
+            <span>📷</span>
+            <span>Usar cámara (RA)</span>
+          </div>
+          <div class="text-xs sm:text-sm text-sky-100 font-medium">
+            Apunta al marcador Hiro impreso o en otra pantalla
+          </div>
+        </button>
+
+        <button onclick="launchSimulatorMode('3d')"
+          class="text-left bg-[#1e293b] hover:bg-[#0f172a] active:scale-[0.99] text-white rounded-2xl p-5 shadow-lg transition flex flex-col justify-center cursor-pointer">
+          <div class="flex items-center gap-2.5 text-lg sm:text-xl font-extrabold mb-1">
+            <span>🖥️</span>
+            <span>Ver en pantalla</span>
+          </div>
+          <div class="text-xs sm:text-sm text-slate-300 font-medium">
+            Simulador 3D sin cámara
+          </div>
+        </button>
+      </div>
+
+      <!-- TARJETAS QR Y MARCADOR HIRO -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+        <!-- 1. Escanea con tu celular -->
+        <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm flex flex-col items-center justify-between text-center">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mb-3">
+            1. Escanea con tu celular
+          </h2>
+          <div id="portal-qrcode" class="p-2 bg-white rounded-xl flex items-center justify-center min-h-[196px] min-w-[196px]"></div>
+          <p id="portal-qr-url" class="mono text-[11px] text-slate-500 break-all mt-3">
+            ?modo=ra
+          </p>
+        </div>
+
+        <!-- 2. Apunta la cámara a este marcador -->
+        <div class="bg-white/95 border border-slate-200/90 rounded-2xl p-5 shadow-sm flex flex-col items-center justify-between text-center">
+          <h2 class="text-sm sm:text-base font-extrabold text-slate-900 mb-3">
+            2. Apunta la cámara a este marcador
+          </h2>
+          <!-- Marcador Hiro vectorial de alta precisión -->
+          <div class="p-1 bg-white">
+            <svg id="hiro-svg" class="hiro-marker-svg" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+              <rect x="0" y="0" width="200" height="200" fill="#000000"/>
+              <rect x="44" y="44" width="112" height="112" fill="#ffffff"/>
+              <text x="100" y="148" text-anchor="middle" fill="#000000"
+                    font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="47" letter-spacing="-1">Hiro</text>
+            </svg>
+          </div>
+          <button onclick="openPrintableHiro()"
+            class="mt-3 text-xs sm:text-sm font-semibold text-[#0284c7] hover:text-[#0369a1] underline underline-offset-2 cursor-pointer">
+            Abrir el marcador para imprimirlo
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+
+  <!-- BARRA SUPERIOR -->
+  <header class="bg-white/95 border-b border-slate-200 px-4 py-2 flex flex-wrap items-center justify-between gap-2.5 z-20 shadow-sm">
+    <div class="flex items-center gap-3">
+      <div class="bg-gradient-to-br from-sky-700 to-blue-900 text-white font-extrabold text-[11px] px-2.5 py-1.5 rounded-lg tracking-wider shadow-sm">
+        ING. QUÍMICA • V22
+      </div>
+      <div>
+        <h1 class="text-sm sm:text-base font-bold text-slate-900 leading-tight">
+          Filtro Prensa de Placas y Marcos — Segmentación de Fluidos y Equipos Reactivos (McCabe Cap. 29)
+        </h1>
+        <p class="text-[11px] text-slate-500">
+          Mirillas continuas con tensores • Tanque de suspensión aislado • Manómetros graduados 0–600 kPa
+        </p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <span id="valve-status-badge" class="px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold">
+        V-00 Carga Tanque: ABIERTA • V-01 Prensa: ABIERTA
+      </span>
+      <button onclick="showPortalScreen()"
+        class="px-2.5 py-1.5 rounded-lg bg-sky-100 hover:bg-sky-200 text-sky-900 border border-sky-300 text-[11px] font-bold shadow-sm flex items-center gap-1 transition">
+        <span>🏠</span>
+        <span>Inicio / QR</span>
+      </button>
+      <button id="btn-auto-spin" onclick="toggleAutoSpin()"
+        class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold shadow-sm flex items-center gap-1 transition">
+        <span>🔄</span>
+        <span id="btn-spin-label">Giro 3D: OFF</span>
+      </button>
+      <button onclick="openCodeModal()"
+        class="px-2.5 py-1.5 rounded-lg bg-emerald-700 hover:bg-emerald-600 text-white text-[11px] font-bold shadow-sm flex items-center gap-1 transition">
+        <span>💻</span>
+        <span>Ver Código</span>
+      </button>
+      <button id="btn-ar-mode" onclick="toggleARMode()"
+        class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-violet-600 to-indigo-600 hover:from-violet-500 hover:to-indigo-500 text-white text-[11px] font-extrabold shadow-sm flex items-center gap-1.5 transition">
+        <span>🥽</span>
+        <span id="btn-ar-label">Realidad Aumentada (AR)</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ÁREA PRINCIPAL -->
+  <div class="flex-1 relative overflow-hidden">
+
+    <!-- PANEL IZQUIERDO -->
+    <aside id="panel-left" class="absolute left-0 top-0 bottom-0 w-[315px] max-w-[90vw] bg-white/95 backdrop-blur border-r border-slate-200 p-3 overflow-y-auto flex flex-col gap-3 z-30 shadow-xl transition-transform duration-300 -translate-x-full">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Ciclo Operativo Discontinuo</span>
+          <span id="progressBadge" class="mono text-xs font-bold text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded border border-emerald-300">0%</span>
+        </div>
+
+        <div class="mb-2.5">
+          <div class="flex justify-between text-xs font-medium text-slate-700 mb-1">
+            <span>Avance del Ciclo</span>
+            <span id="val-progress" class="mono text-sky-700 font-bold">0.0 %</span>
+          </div>
+          <input type="range" id="slider-progress" min="0" max="100" step="0.1" value="0" class="w-full" />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2 mb-2.5">
+          <button id="btn-play" onclick="togglePlay()"
+            class="py-1.5 px-3 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm">
+            ⏸ Pausar
+          </button>
+          <button onclick="resetSim()"
+            class="py-1.5 px-3 rounded-lg text-xs font-bold bg-slate-200 hover:bg-slate-300 text-slate-800 border border-slate-300 transition">
+            ↺ Reiniciar (t = 0)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-4 gap-1 text-center">
+          <div id="step-1" class="rounded-lg p-1 border border-sky-400 bg-sky-100/90 transition-all">
+            <div class="text-[9.5px] font-bold text-sky-800">1. Carga/Filt.</div>
+            <div class="text-[8.5px] text-slate-600">0–58%</div>
+          </div>
+          <div id="step-2" class="rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all">
+            <div class="text-[9.5px] font-bold text-cyan-800">2. Lavado</div>
+            <div class="text-[8.5px] text-slate-500">58–74%</div>
+          </div>
+          <div id="step-3" class="rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all">
+            <div class="text-[9.5px] font-bold text-indigo-800">3. Soplado</div>
+            <div class="text-[8.5px] text-slate-500">74–85%</div>
+          </div>
+          <div id="step-4" class="rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all">
+            <div class="text-[9.5px] font-bold text-amber-800">4. Apertura</div>
+            <div class="text-[8.5px] text-slate-500">85–100%</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Régimen de Operación -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 shadow-sm">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Régimen y Condiciones Hidráulicas</div>
+
+        <div class="grid grid-cols-2 gap-1 bg-slate-200/70 p-1 rounded-lg border border-slate-300">
+          <button id="mode-const-dp" onclick="setOpMode('const_dp')"
+            class="py-1 px-2 rounded text-[11px] font-bold bg-sky-600 text-white transition shadow-sm">
+            ΔP Constante
+          </button>
+          <button id="mode-const-q" onclick="setOpMode('const_q')"
+            class="py-1 px-2 rounded text-[11px] font-bold text-slate-600 hover:text-slate-900 transition">
+            Caudal Q Cte
+          </button>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span id="label-dp">Caída de Presión (ΔP)</span>
+            <span id="val-dp" class="mono text-sky-700 font-bold">250 kPa</span>
+          </div>
+          <input type="range" id="slider-dp" min="50" max="600" step="10" value="250" class="w-full" />
+          <div id="dp-control-note" class="text-[9px] text-slate-500 mt-1 leading-snug">Presión consigna de operación; si la bomba alcanza su límite de caudal, la ΔP real será menor.</div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span id="label-q">Caudal máx. de alimentación</span>
+            <span id="val-q" class="mono text-sky-700 font-bold">6.96 L/s</span>
+          </div>
+          <input type="range" id="slider-q" min="0.4" max="2.0" step="0.05" value="1.0" class="w-full" />
+          <div id="q-control-note" class="text-[9px] text-slate-500 mt-1 leading-snug">Límite de la bomba de alimentación; si no alcanza el caudal hidráulico, la presión real queda por debajo de la consigna.</div>
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span>Concentración Sólidos (c)</span>
+            <span id="val-c" class="mono text-sky-700 font-bold">45 kg/m³</span>
+          </div>
+          <input type="range" id="slider-c" min="10" max="120" step="5" value="45" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span>Viscosidad Filtrado (μ)</span>
+            <span id="val-mu" class="mono text-sky-700 font-bold">1.0 mPa·s</span>
+          </div>
+          <input type="range" id="slider-mu" min="0.5" max="5.0" step="0.1" value="1.0" class="w-full" />
+        </div>
+      </div>
+
+      <!-- Propiedades de la Torta -->
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 space-y-2 shadow-sm">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700">Propiedades Torta (Kozeny-Carman)</div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span>Diámetro Partícula (Dp)</span>
+            <span id="val-dp-part" class="mono text-amber-700 font-bold">18 μm</span>
+          </div>
+          <input type="range" id="slider-dp-part" min="8" max="45" step="1" value="18" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span>Compresibilidad (s)</span>
+            <span id="val-s" class="mono text-amber-700 font-bold">0.35</span>
+          </div>
+          <input type="range" id="slider-s" min="0.0" max="0.85" step="0.05" value="0.35" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span>Porosidad Inicial (ε₀)</span>
+            <span id="val-eps" class="mono text-amber-700 font-bold">0.42</span>
+          </div>
+          <input type="range" id="slider-eps" min="0.25" max="0.65" step="0.01" value="0.42" class="w-full" />
+        </div>
+
+        <div>
+          <div class="flex justify-between text-xs text-slate-700 mb-0.5">
+            <span>Relación Húmeda/Seca Inicial (m₀)</span>
+            <span id="val-m" class="mono text-amber-700 font-bold">1.85</span>
+          </div>
+          <input type="range" id="slider-m" min="1.10" max="3.00" step="0.05" value="1.85" class="w-full" />
+          <div class="text-[9px] text-slate-500 mt-0.5 leading-tight">Se ajusta dinámicamente al compactarse la torta: m(ε) = 1 + (ρf/ρp)·[ε/(1−ε)].</div>
+        </div>
+        <div class="border border-amber-200 bg-amber-50/70 rounded-lg p-2 mt-2">
+          <div class="text-[10px] font-extrabold uppercase tracking-wider text-amber-800 mb-1">Respuesta dinámica calculada</div>
+          <div class="grid grid-cols-2 gap-1 text-[10px]">
+            <div class="text-slate-600">ε actual: <strong id="left-dyn-eps" class="mono text-amber-800">0.420</strong></div>
+            <div class="text-slate-600">α actual: <strong id="left-dyn-alpha" class="mono text-rose-700">0.0e0</strong></div>
+            <div class="text-slate-600">Compactación: <strong id="left-dyn-compact" class="mono text-amber-800">0.0%</strong></div>
+            <div class="text-slate-600">ΔP torta: <strong id="left-dyn-dpc" class="mono text-rose-700">0.0 kPa</strong></div>
+          </div>
+          <div class="text-[9px] text-slate-500 mt-1">Los controles superiores son propiedades de entrada; estos valores responden al estado instantáneo del proceso.</div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- VIEWPORT 3D CENTRAL -->
+    <main id="viewport" class="absolute inset-0 bg-slate-200 overflow-hidden">
+      <!-- HUD DE REALIDAD AUMENTADA (WebXR / Cámara) -->
+      <div id="ar-hud" class="hidden absolute inset-x-0 top-14 z-40 flex flex-col items-center pointer-events-none px-3 gap-2">
+        <div class="pointer-events-auto bg-slate-900/90 text-white backdrop-blur-md border border-violet-400/50 px-3.5 py-2 rounded-2xl shadow-2xl flex flex-wrap items-center justify-center gap-2 text-xs">
+          <span id="ar-status-text" class="font-bold text-violet-200">🎯 Apunta la cámara al piso o mesa para detectar superficie</span>
+          <button id="btn-ar-place" onclick="placeModelInAR()" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px]">
+            📌 Fijar Aquí
+          </button>
+          <button onclick="scaleARModel(0.8)" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-mono font-bold text-[11px]" title="Reducir tamaño">
+            − Escala
+          </button>
+          <button onclick="scaleARModel(1.25)" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-mono font-bold text-[11px]" title="Aumentar tamaño">
+            + Escala
+          </button>
+          <button onclick="rotateARModel(Math.PI / 6)" class="px-2 py-1 rounded-lg bg-slate-700 hover:bg-slate-600 text-white font-bold text-[11px]" title="Rotar equipo">
+            ↻ Rotar
+          </button>
+          <button onclick="togglePlay()" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white font-bold text-[11px]">
+            ⏯ Ciclo
+          </button>
+          <button onclick="exitARMode()" class="px-2.5 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white font-bold text-[11px]">
+            ✕ Salir AR
+          </button>
+        </div>
+        <div id="ar-fallback-banner" class="hidden pointer-events-auto bg-amber-950/90 text-amber-100 border border-amber-400/50 px-3 py-1 rounded-xl text-[11px] text-center max-w-md shadow-lg">
+          Modo AR por Cámara activa: arrastra con 1 dedo para rotar y pellizca con 2 dedos para escalar el filtro prensa sobre el entorno real.
+        </div>
+      </div>
+      <video id="ar-camera-video" playsinline muted autoplay class="hidden absolute inset-0 w-full h-full object-cover z-0"></video>
+      <div class="absolute top-3 left-3 right-3 flex flex-wrap justify-between items-start gap-2 pointer-events-none z-10">
+        <div class="pointer-events-auto bg-white/95 backdrop-blur-md border border-slate-300 p-2 rounded-xl shadow-md flex flex-wrap items-center gap-2">
+          <button onclick="togglePanel('left')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-slate-800 text-white hover:bg-slate-700">⚙ Parámetros</button>
+          <label class="flex items-center gap-1.5 text-xs font-bold text-slate-700">🧪 Fluido:
+            <select id="fluid-select" class="rounded-lg border border-slate-300 bg-white px-2 py-1 text-xs font-semibold text-slate-900"><option>Cargando…</option></select>
+          </label>
+          <span id="fluid-swatch" class="w-5 h-5 rounded-full border border-slate-400 bg-amber-700"></span>
+          <button onclick="togglePanel('right')" class="px-2.5 py-1.5 rounded-lg text-xs font-bold bg-sky-700 text-white hover:bg-sky-600">📊 Variables</button>
+        </div>
+
+        <!-- Controles de Cámara -->
+        <div class="flex flex-col items-end gap-1.5 pointer-events-auto">
+          <div class="bg-white/95 backdrop-blur-md border border-slate-300 p-1.5 rounded-xl shadow-md flex flex-wrap gap-1">
+            <button onclick="setCameraView('general')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-sky-100 text-sky-800 border border-sky-300 hover:bg-sky-200 transition">
+              🎥 Vista General
+            </button>
+            <button onclick="setCameraView('feedtank')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-amber-100 text-amber-800 border border-amber-300 hover:bg-amber-200 transition">
+              🛢️ Tanque y Bomba
+            </button>
+            <button onclick="setCameraView('inlet')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-orange-100 text-orange-800 border border-orange-300 hover:bg-orange-200 transition">
+              🔬 Corte Cámaras (Lc)
+            </button>
+            <button onclick="setCameraView('outlet')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300 hover:bg-emerald-200 transition">
+              💧 Descarga al Receptor
+            </button>
+            <button onclick="setCameraView('discharge')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-indigo-100 text-indigo-800 border border-indigo-300 hover:bg-indigo-200 transition">
+              ⚙️ Pistón y Banda
+            </button>
+            <button id="btn-gradient" onclick="togglePressureGradient()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 transition">
+              🌡️ Gradiente P: OFF
+            </button>
+            <button id="btn-labels" onclick="toggleLabels()" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 transition">
+              🏷 Etiquetas: ON
+            </button>
+          </div>
+          <span class="text-[10px] text-slate-600 bg-white/90 px-2 py-0.5 rounded border border-slate-300 shadow-sm">
+            Clic Izq: Orbitar • Rueda: Zoom • Clic Der: Desplazar
+          </span>
+        </div>
+      </div>
+
+      <!-- Escala Gradiente de Presión -->
+      <div id="gradient-legend" class="hidden absolute top-28 right-3 bg-white/95 backdrop-blur-md border border-rose-300 p-2.5 rounded-xl shadow-lg z-10 w-64 pointer-events-none">
+        <div class="text-[10px] font-extrabold uppercase tracking-wider text-rose-700 mb-1">
+          Perfil Presión Torta (Fig. 29.12)
+        </div>
+        <div class="h-2.5 w-full rounded bg-gradient-to-r from-rose-700 via-orange-500 to-amber-300 mb-1"></div>
+        <div class="flex justify-between text-[9px] font-mono text-slate-600">
+          <span>p' (Compacta en Rm)</span>
+          <span>pₐ (Superficie)</span>
+        </div>
+        <div id="gradient-info" class="text-[10px] text-slate-600 mt-1 leading-tight">
+          Porosidad media ε: <strong class="text-amber-700 mono">0.42</strong>
+        </div>
+      </div>
+
+      <div id="three-container" class="w-full h-full cursor-grab active:cursor-grabbing"></div>
+      <div id="labels-layer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+      <!-- HUD Inferior -->
+      <div class="absolute bottom-3 left-3 right-3 flex flex-wrap justify-between items-center gap-2 pointer-events-none z-10">
+        <div class="bg-white/95 backdrop-blur-md border border-slate-300 px-3 py-1.5 rounded-xl flex flex-wrap gap-3 text-[11px] font-medium text-slate-700 shadow-md">
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-600 border border-amber-800"></span>
+            <span>Suspensión</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-cyan-500 border border-cyan-700"></span>
+            <span>Agua Lavado / Aire</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-white border border-slate-400"></span>
+            <span>Tela (Rm)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-amber-800 border border-amber-950"></span>
+            <span>Torta (Lc)</span>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <span class="w-2.5 h-2.5 rounded-full bg-emerald-600"></span>
+            <span>Filtrado Limpio</span>
+          </div>
+        </div>
+
+        <div class="bg-white/95 backdrop-blur-md border border-sky-300 px-3 py-1.5 rounded-xl shadow-md">
+          <span id="stage-status" class="text-xs font-bold text-sky-800">
+            t = 0: Carga superior del tanque de suspensión (V-00) e inicio de filtración
+          </span>
+        </div>
+      </div>
+    </main>
+
+    <!-- PANEL DERECHO -->
+    <aside id="panel-right" class="absolute right-0 top-0 bottom-0 w-[335px] max-w-[90vw] bg-white/95 backdrop-blur border-l border-slate-200 p-3 overflow-y-auto flex flex-col gap-3 z-30 shadow-xl transition-transform duration-300 translate-x-full">
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-sm">
+        <div class="flex items-center justify-between mb-2">
+          <span class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Variables en Tiempo Real</span>
+          <button onclick="exportCSV()"
+            class="px-2 py-0.5 rounded bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 text-[10px] font-bold transition">
+            📥 Exportar CSV
+          </button>
+        </div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Espesor Torta (Lc / máx)</div>
+            <div id="kpi-lc" class="mono text-sm font-bold text-amber-700 mt-0.5">0.0 / 38 mm</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Claridad (est. visual)</div>
+            <div id="kpi-clarity" class="mono text-sm font-bold text-emerald-700 mt-0.5">32.0 %</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">ΔP Real / Consigna</div>
+            <div id="kpi-dp-live" class="mono text-sm font-bold text-rose-600 mt-0.5">250.0 kPa</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Q Filtrado Real (Obj.)</div>
+            <div id="kpi-flow" class="mono text-sm font-bold text-sky-700 mt-0.5">0.00 L/s</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Q Alimentación (Qf)</div>
+            <div id="kpi-feed-flow" class="mono text-sm font-bold text-indigo-700 mt-0.5">0.00 L/s</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Volumen Acum. (V)</div>
+            <div id="kpi-vol" class="mono text-sm font-bold text-slate-800 mt-0.5">0.00 m³</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Masa Torta Seca (mc)</div>
+            <div id="kpi-mc" class="mono text-sm font-bold text-slate-800 mt-0.5">0.0 kg</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Tiempo Físico Etapa</div>
+            <div id="kpi-time" class="mono text-sm font-bold text-slate-800 mt-0.5">0.0 s</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-amber-200 rounded-xl p-3 shadow-sm">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-700 mb-2">Evolución de la torta (tiempo real)</div>
+        <div class="grid grid-cols-2 gap-2">
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Porosidad actual (ε)</div>
+            <div id="dyn-eps" class="mono text-sm font-bold text-amber-700">0.42</div>
+            <div id="dyn-eps-change" class="text-[9px] text-slate-500">Inicial: 0.42</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Resistencia específica (α)</div>
+            <div id="dyn-alpha" class="mono text-sm font-bold text-rose-700">0.0e0</div>
+            <div id="dyn-alpha-change" class="text-[9px] text-slate-500">Estado actual</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Compactación estimada</div>
+            <div id="dyn-compact" class="mono text-sm font-bold text-amber-700">0.0 %</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-[10px] text-slate-500">Caída en torta (ΔP꜀)</div>
+            <div id="dyn-dpc" class="mono text-sm font-bold text-rose-700">0.0 kPa</div>
+          </div>
+        </div>
+        <div class="mt-2 h-2 rounded-full bg-slate-200 overflow-hidden"><div id="dyn-compaction-bar" class="h-full rounded-full bg-amber-500 transition-all duration-300" style="width:0%"></div></div>
+        <div id="dyn-mode-note" class="text-[9px] text-slate-600 mt-2 leading-relaxed">ΔP fija: la resistencia crece y el caudal disminuye.</div>
+        <div class="text-[9px] text-slate-400 mt-1">La compactación se estima con la correlación empírica de porosidad del modelo; no representa una medición local.</div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-sm">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 mb-1.5">Balance de materia acoplado (ε ↔ m)</div>
+        <div class="text-[10px] text-slate-600 leading-relaxed mb-2">
+          m(ε) = 1 + (ρf/ρp)·[ε/(1−ε)] • V<sub>alim</sub> = V<sub>filt</sub> + V<sub>sól</sub> + V<sub>líq,ret</sub>.
+        </div>
+        <div class="grid grid-cols-2 gap-2 text-[10px]">
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-slate-500">Sólidos retenidos (Ms)</div>
+            <div id="mb-solids" class="mono font-bold text-slate-800">0.0 kg</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-slate-500">Líquido retenido (m=<span id="mb-m-live">1.85</span>)</div>
+            <div id="mb-liquid" class="mono font-bold text-slate-800">0.0 kg</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-slate-500">Volumen de filtrado (V)</div>
+            <div id="mb-filtrate" class="mono font-bold text-slate-800">0.00 m³</div>
+          </div>
+          <div class="bg-white border border-slate-200 rounded-lg p-2">
+            <div class="text-slate-500">Suspensión alimentada (Vf)</div>
+            <div id="mb-feed" class="mono font-bold text-slate-800">0.00 m³</div>
+          </div>
+        </div>
+        <div id="mb-closure" class="text-[9px] text-emerald-700 font-semibold mt-2">Cierre de volumen: V<sub>alim</sub> − (V + V<sub>torta</sub>) = 0.000 m³ (retención 100%).</div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-sm">
+        <div class="flex justify-between items-center mb-1.5">
+          <span id="chart-title" class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700">Recta Lineal de Ruth</span>
+          <span id="chart-axes" class="mono text-[10px] text-slate-500">t/V vs V</span>
+        </div>
+        <canvas id="ruthChart" width="280" height="145" class="w-full h-36 bg-white rounded-lg border border-slate-200"></canvas>
+        <div class="flex justify-between text-[10px] text-slate-600 mt-1.5 mono">
+          <span>Kp: <strong id="kpi-kp" class="text-sky-700">0.0</strong> s/m⁶</span>
+          <span>B: <strong id="kpi-b" class="text-emerald-700">0.00</strong> s/m³</span>
+          <span>α: <strong id="kpi-alpha" class="text-amber-700">0.0e0</strong></span>
+        </div>
+      </div>
+
+      <div class="bg-slate-50 border border-slate-200 rounded-xl p-3 shadow-sm">
+        <div class="text-[11px] font-extrabold uppercase tracking-wider text-sky-700 mb-2">Ecuaciones McCabe (Cap. 29) y Aproximaciones</div>
+        <div class="bg-white border border-slate-200 rounded-lg p-2.5 mono text-[10.5px] text-slate-700 space-y-1.5 leading-relaxed">
+          <div><span class="text-sky-700 font-bold">1. Kozeny-Carman (ec. 29.17):</span><br>α₀ = 150(1−ε₀) / (Φs²·Dp²·ρp·ε₀³)</div>
+          <div><span class="text-amber-700 font-bold">2. Compresibilidad (ec. 29.21):</span><br>ᾱ = (1−s)·α₀·(ΔP꜀/ΔP₀)ˢ (con ΔP꜀ = ΔP − ΔPₘ)</div>
+          <div><span class="text-emerald-700 font-bold">3. ΔP Constante (Ruth):</span><br>t/V = (Kp/2)·V + B (referencia sin límite bomba)</div>
+          <div><span class="text-rose-600 font-bold">4. Caudal Q Constante:</span><br>ΔP = ΔPₘ + ΔP꜀ ≤ ΔP<sub>máx</sub> (600 kPa)</div>
+        </div>
+        <div class="mt-2 bg-amber-50/80 border border-amber-200 rounded-lg p-2 text-[9.5px] text-slate-700 space-y-1 leading-snug">
+          <div class="font-bold text-amber-900">Correlaciones y estimaciones del modelo:</div>
+          <div>• <strong>Porosidad ε(ΔP꜀):</strong> correlación empírica ε = ε₀·(ΔP꜀/ΔP₀)^(−0.12s), válida dentro del rango de operación de la prensa.</div>
+          <div>• <strong>Lavado ideal (McCabe):</strong> Q<sub>lav</sub> ≈ Q<sub>final</sub>/4 (trayectoria de doble espesor y mitad de área efectiva en lavado completo).</div>
+          <div>• <strong>Soplado de aire:</strong> Q<sub>sop</sub> ≈ 0.28·Q<sub>final</sub> es una aproximación empírica (flujo bifásico gas-líquido).</div>
+          <div>• <strong>Claridad:</strong> estimación visual exponencial 1 − exp(−Lc/Lc₀), no medición óptica de turbidez.</div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <script>
+    const PRESS_SPEC = {
+      name: 'Filtro prensa de placas y marcos a presión',
+      area: 4.8,
+      maxLc: 38,
+      maxP_kPa: 600,
+      views: {
+        general:   { pos: [-1.1, 2.35, 10.6], target: [-0.8, -0.25, 0.45] },
+        feedtank:  { pos: [-4.5, 0.55, 5.2],  target: [-4.4, -0.35, -0.10] },
+        inlet:     { pos: [-1.15, 0.78, 2.85], target: [-0.95, 0.28, 0.05] },
+        outlet:    { pos: [0.85, -0.55, 5.2],  target: [0.65, -1.35, 1.85] },
+        discharge: { pos: [2.8, 1.5, 6.4],    target: [0.6, -0.35, 0.0] }
+      }
+    };
+
+    const state = {
+      opMode: 'const_dp',
+      progress: 0,
+      playing: true,
+      showLabels: true,
+      showGradient: false,
+      timeAnim: 0,
+      dP_kPa: 250,
+      dP_set_kPa: 250,
+      live_dP_kPa: 250,
+      qFactor: 1.0,
+      Q_target_Ls: 6.96,
+      pumpLimited: false,
+      pressureLimited: false,
+      c_kgm3: 45,
+      s_comp: 0.35,
+      eps0: 0.42,
+      m_ratio0: 1.85,
+      m_ratio: 1.85,
+      mu: 0.001,
+      rho_p: 2400,
+      rho_f: 1000,
+      Dp: 18e-6,
+      phi_s: 0.82,
+      Rm: 1.2e10,
+      alpha0: 0,
+      alpha: 0,
+      eps: 0.42,
+      eps_interface: 0.42,
+      dPc_kPa: 0,
+      compactionPct: 0,
+      compactionRatio: 1,
+      Kp: 0,
+      B: 0,
+      V: 0,
+      t_sec: 0,
+      mc: 0,
+      Lc_mm: 0,
+      Q_Ls: 0,
+      Qfeed_Ls: 0,
+      Qfiltrate_m3s: 0,
+      clarity: 32,
+      phaseName: 'llenado',
+      chartSeries: [],
+      baselineSeries: []
+    };
+
+    function updatePhysics(dt) {
+      const A = PRESS_SPEC.area;
+      const dP0 = 100000; // Presión de referencia (100 kPa)
+      const P_MAX = PRESS_SPEC.maxP_kPa * 1000; // Límite mecánico de prensa / manómetro (600 kPa)
+      const c0 = state.c_kgm3;
+      const p = state.progress / 100;
+
+      // ---- 1. Fase del ciclo y fracción de tiempo de etapa ----
+      let tau = 1;
+      if (p <= 0.58) {
+        state.phaseName = 'llenado';
+        tau = Math.max(0, Math.min(1, (p - FILT0) / (0.58 - FILT0)));
+      } else if (p <= 0.74) {
+        state.phaseName = 'lavado';
+        tau = (p - 0.58) / 0.16;
+      } else if (p <= 0.85) {
+        state.phaseName = 'soplado';
+        tau = (p - 0.74) / 0.11;
+      } else {
+        state.phaseName = 'descarga';
+        tau = (p - 0.85) / 0.15;
+      }
+
+      // ---- 2. Kozeny-Carman (McCabe ec. 29.17) y resistencia compresible (ec. 29.21) ----
+      state.alpha0 = (150 * (1 - state.eps0)) /
+        (Math.pow(state.phi_s, 2) * Math.pow(state.Dp, 2) * state.rho_p * Math.pow(state.eps0, 3));
+
+      const alphaAt = dPcPa => (1 - state.s_comp) * state.alpha0 *
+        Math.pow(Math.max(1, dPcPa) / dP0, state.s_comp);
+
+      // Correlación empírica acoplada para porosidad media y relación húmeda/seca m(ε):
+      // m(ε) = 1 + (ρf / ρp) * [ε / (1 - ε)]
+      const epsAt = dPcPa => {
+        const ratio = dPcPa > 0 ? Math.max(1, dPcPa) / dP0 : 1;
+        return Math.max(0.18, state.eps0 * Math.pow(ratio, -0.12 * state.s_comp));
+      };
+      const mFromEps = epsVal => 1 + (state.rho_f / state.rho_p) * (epsVal / Math.max(0.05, 1 - epsVal));
+
+      // Estimación inicial de capacidad máxima de torta (Lmax = 38 mm por cara)
+      const Lmax = PRESS_SPEC.maxLc / 1000;
+      const VcakeMax = A * Lmax;
+      const dP_ref_est = state.opMode === 'const_dp' ? Math.max(1000, state.dP_kPa * 1000) : Math.min(P_MAX, Math.max(1000, state.dP_kPa * 1000));
+      const eps_est = epsAt(dP_ref_est);
+      const m_est = mFromEps(eps_est);
+      const c_eff_est = c0 / Math.max(0.25, 1 - (m_est * c0) / state.rho_f);
+      const V_max = (state.rho_p * (1 - eps_est) * VcakeMax) / Math.max(1e-9, c_eff_est);
+
+      const Qset = A * 1.45e-3 * state.qFactor;
+      state.Q_target_Ls = Qset * 1000;
+      state.dP_set_kPa = state.dP_kPa;
+      state.pumpLimited = false;
+      state.pressureLimited = false;
+
+      let dP = 1000, dPcCurrent = 0, V = 0, t_filt_total = 1;
+
+      if (state.opMode === 'const_dp') {
+        const dPSet = Math.max(1000, state.dP_kPa * 1000);
+        const QfeedMax = A * 1.45e-3 * state.qFactor;
+        const nInt = 280;
+        const dVint = V_max / nInt;
+        const volGrid = [0], timeGrid = [0];
+
+        // Resolución acoplada en cada punto de volumen V:
+        // resuelve simultáneamente Q, ΔPm, ΔPc, α(ΔPc), ε(ΔPc), m(ε) y c_eff(m)
+        const hydraulicAt = v => {
+          let epsNow = state.eps0;
+          let mNow = mFromEps(epsNow);
+          let cEffNow = c0 / Math.max(0.25, 1 - (mNow * c0) / state.rho_f);
+          let mSol = cEffNow * v;
+          let aNow = alphaAt(dPSet);
+          let qHyd = 0;
+          let qActual = 0;
+          let pActual = dPSet;
+          let dPcNow = 0;
+
+          for (let it = 0; it < 14; it++) {
+            mNow = mFromEps(epsNow);
+            cEffNow = c0 / Math.max(0.25, 1 - (mNow * c0) / state.rho_f);
+            mSol = cEffNow * v;
+            const qFiltMax = QfeedMax * (c0 / Math.max(1e-9, cEffNow));
+            qHyd = (A * dPSet) / (state.mu * (state.Rm + (aNow * mSol) / A));
+            qActual = Math.min(qHyd, qFiltMax);
+            const dPmNow = state.mu * (qActual / A) * state.Rm;
+            dPcNow = state.mu * (qActual / A) * ((aNow * mSol) / A);
+            pActual = dPmNow + dPcNow;
+            aNow = alphaAt(Math.max(1, dPcNow));
+            epsNow = epsAt(Math.max(1, dPcNow));
+          }
+          const qFiltMaxFinal = QfeedMax * (c0 / Math.max(1e-9, cEffNow));
+          return {
+            q: Math.max(1e-10, qActual),
+            qHyd,
+            limited: qHyd > qFiltMaxFinal * 1.001,
+            pressure: Math.min(dPSet, Math.max(1000, pActual)),
+            dPc: dPcNow,
+            alpha: aNow,
+            eps: epsNow,
+            m: mNow,
+            cEff: cEffNow
+          };
+        };
+
+        let cumulativeTime = 0;
+        let prev = hydraulicAt(0);
+        for (let i = 1; i <= nInt; i++) {
+          const vNow = i * dVint;
+          const cur = hydraulicAt(vNow);
+          cumulativeTime += dVint * 0.5 * (1 / prev.q + 1 / cur.q);
+          volGrid.push(vNow);
+          timeGrid.push(cumulativeTime);
+          prev = cur;
+        }
+        t_filt_total = cumulativeTime;
+        const targetTime = tau * t_filt_total;
+        let idx = 1;
+        while (idx < timeGrid.length - 1 && timeGrid[idx] < targetTime) idx++;
+        const f = (targetTime - timeGrid[idx - 1]) / Math.max(1e-12, timeGrid[idx] - timeGrid[idx - 1]);
+        V = volGrid[idx - 1] + f * (volGrid[idx] - volGrid[idx - 1]);
+
+        const currentHyd = hydraulicAt(V);
+        dP = currentHyd.pressure;
+        dPcCurrent = currentHyd.dPc;
+        state.alpha = currentHyd.alpha;
+        state.eps = currentHyd.eps;
+        state.m_ratio = currentHyd.m;
+        state.Qfiltrate_m3s = currentHyd.q;
+        state.pumpLimited = currentHyd.limited;
+        state.Kp = (state.mu * alphaAt(dPSet) * currentHyd.cEff) / (A * A * dPSet);
+        state.B = (state.mu * state.Rm) / (A * dPSet);
+        state.t_sec = targetTime;
+      } else {
+        // Modo caudal constante con límite máximo de presión admisible (P_MAX = 600 kPa).
+        // Si ΔP alcanza P_MAX, el caudal real se recorta hidráulicamente para no exceder P_MAX.
+        const nInt = 280;
+        const dVint = V_max / nInt;
+        const volGrid = [0], timeGrid = [0];
+
+        const constQAt = v => {
+          let epsNow = state.eps0;
+          let mNow = mFromEps(epsNow);
+          let cEffNow = c0 / Math.max(0.25, 1 - (mNow * c0) / state.rho_f);
+          let mSol = cEffNow * v;
+          let qNow = Qset;
+          let dPmNow = state.mu * (qNow / A) * state.Rm;
+          let dPcNow = 0;
+          let pTotal = dPmNow;
+          let aNow = alphaAt(dP0);
+          let limited = false;
+
+          for (let it = 0; it < 14; it++) {
+            mNow = mFromEps(epsNow);
+            cEffNow = c0 / Math.max(0.25, 1 - (mNow * c0) / state.rho_f);
+            mSol = cEffNow * v;
+            dPmNow = state.mu * (qNow / A) * state.Rm;
+            const Ccake = (state.mu * (qNow / A)) * (alphaAt(dP0) * mSol / A);
+            dPcNow = Ccake > 0
+              ? Math.pow(Ccake / Math.pow(dP0, state.s_comp), 1 / (1 - state.s_comp))
+              : 0;
+            pTotal = dPmNow + dPcNow;
+            if (pTotal > P_MAX) {
+              limited = true;
+              // Recorte hidráulico de caudal al techo P_MAX
+              aNow = alphaAt(Math.max(1, P_MAX - dPmNow));
+              qNow = (A * P_MAX) / (state.mu * (state.Rm + (aNow * mSol) / A));
+            } else {
+              aNow = alphaAt(Math.max(1, dPcNow));
+            }
+            epsNow = epsAt(Math.max(1, dPcNow));
+          }
+          return {
+            q: Math.max(1e-10, qNow),
+            limited,
+            pressure: Math.min(P_MAX, Math.max(1000, pTotal)),
+            dPc: dPcNow,
+            alpha: aNow,
+            eps: epsNow,
+            m: mNow,
+            cEff: cEffNow
+          };
+        };
+
+        let cumulativeTime = 0;
+        let prev = constQAt(0);
+        for (let i = 1; i <= nInt; i++) {
+          const vNow = i * dVint;
+          const cur = constQAt(vNow);
+          cumulativeTime += dVint * 0.5 * (1 / prev.q + 1 / cur.q);
+          volGrid.push(vNow);
+          timeGrid.push(cumulativeTime);
+          prev = cur;
+        }
+        t_filt_total = cumulativeTime;
+        const targetTime = tau * t_filt_total;
+        let idx = 1;
+        while (idx < timeGrid.length - 1 && timeGrid[idx] < targetTime) idx++;
+        const f = (targetTime - timeGrid[idx - 1]) / Math.max(1e-12, timeGrid[idx] - timeGrid[idx - 1]);
+        V = volGrid[idx - 1] + f * (volGrid[idx] - volGrid[idx - 1]);
+
+        const curQState = constQAt(V);
+        dP = curQState.pressure;
+        dPcCurrent = curQState.dPc;
+        state.Qfiltrate_m3s = curQState.q;
+        state.pressureLimited = curQState.limited;
+        state.alpha = curQState.alpha;
+        state.eps = curQState.eps;
+        state.m_ratio = curQState.m;
+        state.Kp = (state.mu * state.alpha * curQState.cEff) / (A * A * dP);
+        state.B = (state.mu * state.Rm) / (A * dP);
+        state.t_sec = targetTime;
+      }
+
+      // ---- 3. Balance de masa y volumen consistente en todo instante ----
+      const c_eff = c0 / Math.max(0.25, 1 - (state.m_ratio * c0) / state.rho_f);
+      state.V = V;
+      state.V_max = V_max;
+      state.t_filt_total = t_filt_total;
+      if (state.tRef == null && t_filt_total > 0) state.tRef = t_filt_total;
+
+      let cakeFrac = V / Math.max(1e-9, V_max);
+      if (state.phaseName === 'descarga') cakeFrac = Math.max(0, 1 - (p - 0.85) / 0.15);
+      state.cakeFrac = cakeFrac;
+
+      state.mc = state.phaseName === 'llenado' ? c_eff * V : c_eff * V_max * cakeFrac;
+      state.Ms_feed = state.mc;
+      state.MliquidRet = Math.max(0, (state.m_ratio - 1) * state.Ms_feed);
+      state.VliquidRet = state.MliquidRet / state.rho_f;
+      state.Vsolids = state.Ms_feed / state.rho_p;
+      state.Mfiltrate = state.rho_f * V;
+      // Volumen total de suspensión alimentada = V_filtrado + V_sólidos + V_líquido_retenido
+      state.Vfeed = (state.phaseName === 'llenado' ? V : V_max) + state.Vsolids + state.VliquidRet;
+      state.Mfeed = state.Ms_feed + state.MliquidRet + state.Mfiltrate;
+      state.volBalanceErr = Math.abs(state.Vfeed - ((state.phaseName === 'llenado' ? V : V_max) + state.Vsolids + state.VliquidRet));
+
+      // ---- 4. Porosidad interfacial, compactación y presiones en vivo ----
+      const pCakeRatio = dPcCurrent > 0 ? Math.max(1, dPcCurrent) / dP0 : 1;
+      state.eps_interface = Math.max(0.14, state.eps0 * Math.pow(pCakeRatio, -0.22 * state.s_comp));
+      state.compactionPct = Math.max(0, Math.min(100, (1 - state.eps / state.eps0) * 100));
+      state.compactionRatio = Math.max(0.55, (1 - state.eps0) / Math.max(1e-6, 1 - state.eps));
+
+      const ramp = (state.phaseName === 'llenado' && p < FILL_P) ? Math.pow(Math.max(0, p / FILL_P), 0.7) : 1;
+      state.dPc_kPa = (state.phaseName === 'descarga') ? 0 : (dPcCurrent / 1000) * ramp;
+      state.live_dP_kPa = (state.phaseName === 'descarga') ? 0 : (dP / 1000) * ramp;
+
+      // ---- 5. Caudales reales por etapa (filtración, lavado, soplado, descarga) ----
+      const mcFinal = c_eff * V_max;
+      const Q_final = (A * dP) / (state.mu * (state.Rm + (state.alpha * mcFinal) / A));
+
+      let Q_m3s = 0;
+      if (state.phaseName === 'llenado') {
+        if (p >= FILT0) {
+          Q_m3s = state.Qfiltrate_m3s * ramp;
+        }
+      } else if (state.phaseName === 'lavado') {
+        Q_m3s = Q_final / 4; // McCabe: lavado completo (2L y A/2 -> ~1/4 de Q_final)
+      } else if (state.phaseName === 'soplado') {
+        Q_m3s = Q_final * 0.28; // Estimación empírica de desplazamiento aire-líquido
+      }
+      state.Q_Ls = Math.max(0, Q_m3s * 1000);
+      // En filtración Qf = Q * (c_eff / c0); en lavado/soplado V-01 está cerrada (Qf = 0)
+      state.Qfeed_Ls = state.phaseName === 'llenado'
+        ? state.Q_Ls * (c_eff / Math.max(1e-9, c0))
+        : 0;
+
+      // ---- 6. Espesor físico Lc (mm) y claridad estimada ----
+      const solidVolume = state.mc / state.rho_p;
+      const cakeVolume = solidVolume / Math.max(0.05, 1 - state.eps);
+      state.Lc_mm = Math.min(PRESS_SPEC.maxLc, (cakeVolume / A) * 1000);
+
+      const Lc0 = 1.4 * (18 / Math.max(5, state.Dp * 1e6));
+      state.clarity = Math.min(99.6, 12 + 87.6 * (1 - Math.exp(-state.Lc_mm / Lc0)));
+      if (state.phaseName === 'lavado' || state.phaseName === 'soplado') state.clarity = 99.6;
+
+      // ---- 7. Serie de datos para gráfica ----
+      state.chartSeries = [];
+      const steps = 24;
+      for (let i = 1; i <= steps; i++) {
+        const vSample = V_max * i / steps;
+        if (state.opMode === 'const_dp') {
+          state.chartSeries.push({ x: vSample, y: (state.Kp / 2) * vSample + state.B });
+        } else {
+          const mcSample = c_eff * vSample;
+          const dPmSample = state.mu * Qset * state.Rm / A;
+          const CcakeSample = (state.mu * Qset / A) * (alphaAt(dP0) * mcSample / A);
+          const dPcSample = CcakeSample > 0
+            ? Math.pow(CcakeSample / Math.pow(dP0, state.s_comp), 1 / (1 - state.s_comp))
+            : 0;
+          const dpSamplePa = Math.min(P_MAX, dPmSample + dPcSample);
+          state.chartSeries.push({ x: vSample / Math.max(1e-9, Qset), y: dpSamplePa / 1000 });
+        }
+      }
+      if (state.baselineSeries.length === 0) {
+        state.baselineSeries = state.chartSeries.map(pt => ({ ...pt }));
+      }
+
+      // ---- 8. Avance temporal acoplado a la física de cada etapa ----
+      if (state.playing) {
+        const hydSpeed = Math.min(2.2, Math.max(0.45, Math.sqrt((state.tRef || t_filt_total) / Math.max(1e-6, t_filt_total))));
+        if (state.phaseName === 'llenado') {
+          const rate = state.progress < FILL_P * 100 ? 0.65 : 0.90 * hydSpeed;
+          state.progress += rate * dt;
+        } else if (state.phaseName === 'lavado') {
+          // El lavado depende de la permeabilidad final de la torta (Q_final)
+          state.progress += (1.15 * hydSpeed) * dt;
+        } else if (state.phaseName === 'soplado') {
+          state.progress += (1.25 * Math.sqrt(hydSpeed)) * dt;
+        } else {
+          // Descarga mecánica (pistón hidráulico)
+          state.progress += 1.6 * dt;
+        }
+        if (state.progress >= 100) state.progress = 0;
+        document.getElementById('slider-progress').value = state.progress.toFixed(1);
+      }
+    }
+
+    // Factor visual de la bomba: en ΔP constante la bomba no cambia la física
+    function visDrive() {
+      const qRef = PRESS_SPEC.area * 1.45;
+      const activeQ = state.phaseName === 'llenado' ? Math.max(state.Qfeed_Ls, state.Q_Ls) : state.Q_Ls;
+      return Math.max(0.15, Math.min(2.2, activeQ / Math.max(0.5, qRef)));
+    }
+
+    const container = document.getElementById('three-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0xe2e8f0);
+    scene.fog = new THREE.FogExp2(0xe2e8f0, 0.010);
+
+    const camera = new THREE.PerspectiveCamera(38, container.clientWidth / container.clientHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+    renderer.setSize(container.clientWidth, container.clientHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.xr.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 1.6;
+    controls.maxDistance = 19;
+    controls.maxPolarAngle = Math.PI * 0.495;
+
+    const camAnim = {
+      active: false,
+      goalPos: new THREE.Vector3(-1.1, 2.35, 10.6),
+      goalTarget: new THREE.Vector3(-0.8, -0.25, 0.45)
+    };
+    controls.addEventListener('start', () => { camAnim.active = false; });
+
+    scene.add(new THREE.HemisphereLight(0xffffff, 0x94a3b8, 1.18));
+
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.55);
+    keyLight.position.set(6, 13, 8);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.width = 1024;
+    keyLight.shadow.mapSize.height = 1024;
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 32;
+    const d = 9.5;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0xbae6fd, 0.65);
+    rimLight.position.set(-8, 6, -6);
+    scene.add(rimLight);
+
+    const frontFill = new THREE.PointLight(0xffffff, 0.45, 18);
+    frontFill.position.set(0, 1.6, 6.0);
+    scene.add(frontFill);
+
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(48, 48),
+      new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.72, metalness: 0.12 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -2.35;
+    floor.receiveShadow = true;
+    scene.add(floor);
+
+    const grid = new THREE.GridHelper(32, 32, 0x94a3b8, 0xb0bec5);
+    grid.position.y = -2.34;
+    scene.add(grid);
+
+    function createGaugeDialTexture() {
+      const c = document.createElement('canvas');
+      c.width = c.height = 256;
+      const ctx = c.getContext('2d');
+
+      ctx.fillStyle = '#ffffff';
+      ctx.beginPath(); ctx.arc(128, 128, 124, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#334155'; ctx.lineWidth = 8; ctx.stroke();
+
+      ctx.strokeStyle = '#ef4444'; ctx.lineWidth = 10;
+      ctx.beginPath(); ctx.arc(128, 128, 96, -0.35, 0.72); ctx.stroke();
+
+      for (let i = 0; i <= 12; i++) {
+        const ang = (Math.PI * 0.75) + (i / 12) * (Math.PI * 1.5);
+        const rIn = i % 2 === 0 ? 78 : 88;
+        const rOut = 104;
+        ctx.strokeStyle = '#0f172a';
+        ctx.lineWidth = i % 2 === 0 ? 4 : 2;
+        ctx.beginPath();
+        ctx.moveTo(128 + Math.cos(ang) * rIn, 128 + Math.sin(ang) * rIn);
+        ctx.lineTo(128 + Math.cos(ang) * rOut, 128 + Math.sin(ang) * rOut);
+        ctx.stroke();
+
+        if (i % 4 === 0) {
+          ctx.fillStyle = '#0f172a';
+          ctx.font = 'bold 20px monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          const val = i * 50;
+          ctx.fillText(String(val), 128 + Math.cos(ang) * 58, 128 + Math.sin(ang) * 58);
+        }
+      }
+      ctx.fillStyle = '#64748b';
+      ctx.font = 'bold 18px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('kPa', 128, 185);
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createCakeTextures(bg = '#78350f', pal = ['rgba(69,26,3,0.78)','rgba(146,64,14,0.65)','rgba(217,119,6,0.52)'], rMin = 0.6, rMax = 3.4) {
+      const size = 512;
+      const cCan = document.createElement('canvas'); cCan.width = cCan.height = size;
+      const bCan = document.createElement('canvas'); bCan.width = bCan.height = size;
+      const cCtx = cCan.getContext('2d');
+      const bCtx = bCan.getContext('2d');
+
+      cCtx.fillStyle = bg; cCtx.fillRect(0, 0, size, size);
+      bCtx.fillStyle = '#808080'; bCtx.fillRect(0, 0, size, size);
+
+      for (let i = 0; i < 9000; i++) {
+        const x = Math.random() * size;
+        const y = Math.random() * size;
+        const r = rMin + Math.random() * (rMax - rMin);
+        const v = Math.random();
+        cCtx.fillStyle = v < 0.35 ? pal[0] : v < 0.75 ? pal[1] : pal[2];
+        cCtx.beginPath(); cCtx.arc(x, y, r, 0, Math.PI * 2); cCtx.fill();
+
+        const bVal = Math.floor(55 + v * 200);
+        bCtx.fillStyle = `rgb(${bVal},${bVal},${bVal})`;
+        bCtx.beginPath(); bCtx.arc(x, y, r, 0, Math.PI * 2); bCtx.fill();
+      }
+      const map = new THREE.CanvasTexture(cCan);
+      const bumpMap = new THREE.CanvasTexture(bCan);
+      map.wrapS = map.wrapT = bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      map.repeat.set(1.5, 1.5); bumpMap.repeat.set(1.5, 1.5);
+      return { map, bumpMap };
+    }
+
+    function createPressureGradientTexture() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      const grad = ctx.createLinearGradient(0, 0, 256, 0);
+      grad.addColorStop(0.0, '#be123c');
+      grad.addColorStop(0.35, '#ea580c');
+      grad.addColorStop(0.75, '#f59e0b');
+      grad.addColorStop(1.0, '#fde047');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, 256, 64);
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+      for (let x = 4; x < 256; x += 6) {
+        const density = 1 - x / 256;
+        for (let y = 4; y < 64; y += 8) {
+          ctx.beginPath();
+          ctx.arc(x, y, 1.2 + (1 - density) * 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createClothTexture() {
+      const size = 256;
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#f8fafc'; ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 4) {
+        for (let x = 0; x < size; x += 4) {
+          ctx.fillStyle = ((x + y) / 4) % 2 === 0 ? '#cbd5e1' : '#ffffff';
+          ctx.fillRect(x, y, 3, 3);
+        }
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(16, 16);
+      return tex;
+    }
+
+    function createContinuousLiquidTexture(bgHex, waveColor1, waveColor2) {
+      const size = 512;
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bgHex;
+      ctx.fillRect(0, 0, size, size);
+
+      for (let y = 0; y < size; y += 16) {
+        ctx.fillStyle = (y / 16) % 2 === 0 ? waveColor1 : waveColor2;
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        for (let x = 0; x <= size; x += 32) {
+          const dy = Math.sin((x / size) * Math.PI * 4 + y * 0.05) * 6;
+          ctx.lineTo(x, y + dy);
+        }
+        ctx.lineTo(size, y + 10);
+        ctx.lineTo(0, y + 10);
+        ctx.closePath();
+        ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 3);
+      return tex;
+    }
+
+    function createSuspensionTexture(liquidCss, partCols, rMin, rMax, count) {
+      const size = 512;
+      const c = document.createElement('canvas'); c.width = c.height = size;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = liquidCss; ctx.fillRect(0, 0, size, size);
+      for (let y = 0; y < size; y += 24) {
+        ctx.fillStyle = 'rgba(255,255,255,0.10)';
+        ctx.beginPath(); ctx.moveTo(0, y);
+        for (let x = 0; x <= size; x += 32) ctx.lineTo(x, y + Math.sin(x / 40 + y) * 5);
+        ctx.lineTo(size, y + 8); ctx.lineTo(0, y + 8); ctx.closePath(); ctx.fill();
+      }
+      for (let i = 0; i < count; i++) {
+        const x = Math.random() * size, y = Math.random() * size;
+        const r = rMin + Math.random() * (rMax - rMin);
+        ctx.fillStyle = partCols[i % partCols.length];
+        ctx.beginPath(); ctx.ellipse(x, y, r, r * (0.6 + Math.random() * 0.4), Math.random() * 3, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.beginPath(); ctx.arc(x - r * 0.3, y - r * 0.3, r * 0.3, 0, Math.PI * 2); ctx.fill();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 2);
+      return tex;
+    }
+    const PARTICLE_SETS = [];
+    const particleGeo = new THREE.IcosahedronGeometry(1, 0);
+    const _m4 = new THREE.Matrix4(), _q = new THREE.Quaternion(), _p = new THREE.Vector3(), _sc = new THREE.Vector3();
+    function addParticles(parent, opts) {
+      const n = opts.count;
+      const mesh = new THREE.InstancedMesh(particleGeo, MAT.particle, n);
+      const data = [];
+      for (let i = 0; i < n; i++) data.push({ a: Math.random() * 6.283, r: Math.sqrt(Math.random()) * opts.radius, y: Math.random(), s: 0.6 + Math.random() * 0.8, rot: Math.random() * 6 });
+      mesh.userData = { ...opts, data };
+      mesh.frustumCulled = false;
+      parent.add(mesh); PARTICLE_SETS.push(mesh);
+      return mesh;
+    }
+    function updateParticles(dt, flowing) {
+      const size = Math.max(VIS.psize, 0.012); // tamaño mínimo: también se ven los sólidos finos
+      PARTICLE_SETS.forEach(mesh => {
+        const u = mesh.userData;
+        const top = u.kind === 'tank' && rig.tankSurface ? rig.tankSurface.position.y : 1e9;
+        u.data.forEach((d, i) => {
+          if (state.playing) {
+            if (u.kind === 'pipe' && flowing) d.y = (d.y + dt * u.speed * (0.7 + visDrive() * 0.5) / u.len) % 1;
+            if (u.kind === 'tank') { d.a += dt * (1.6 + d.r); d.y += Math.sin(d.a * 3 + i) * dt * 0.02; d.y = Math.min(0.98, Math.max(0.02, d.y)); }
+            d.rot += dt * 2;
+          }
+          let yy;
+          if (u.kind === 'pipe') { yy = (d.y - 0.5) * u.len; _p.set(Math.cos(d.a) * d.r, yy, Math.sin(d.a) * d.r); }
+          else { yy = u.y0 + d.y * u.h; _p.set(Math.cos(d.a) * d.r, yy, Math.sin(d.a) * d.r); }
+          const hidden = yy > top - 0.02;
+          const k = (hidden || (u.turbid && d.s - 0.6 > 0.8 * VIS.turbidity)) ? 0.0001 : size * d.s * u.scale;
+          _q.setFromEuler(new THREE.Euler(d.rot, d.rot * 0.7, 0));
+          _sc.set(k, k * 0.8, k);
+          _m4.compose(_p, _q, _sc); mesh.setMatrixAt(i, _m4);
+        });
+        mesh.instanceMatrix.needsUpdate = true;
+      });
+    }
+
+    const gaugeDialTex = createGaugeDialTexture();
+    const cakeTex = createCakeTextures();
+    const pressureGradTex = createPressureGradientTexture();
+    const clothTex = createClothTexture();
+    let slurryFlowTex = createContinuousLiquidTexture('#92400e', 'rgba(217, 119, 6, 0.78)', 'rgba(69, 26, 3, 0.65)');
+    const washFlowTex = createContinuousLiquidTexture('#0284c7', 'rgba(125, 211, 252, 0.90)', 'rgba(3, 105, 161, 0.70)');
+    let filtrateFlowTex = createContinuousLiquidTexture('#ffffff', 'rgba(255,255,255,0.6)', 'rgba(0,0,0,0.10)');
+
+    const FILL_P = 0.08;
+    const FILT0 = 0.022; // la suspensión llega a la tela y se establece presión: empieza a salir filtrado durante el llenado
+    const VIS = { turbidity: 1, slurry: 0xb45309, slurryDark: 0x92400e, filtrate: 0x10b981, psize: 0.012 };
+    const _turbid = new THREE.Color();
+    const MAT = {
+      paintedSteel: new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.36, metalness: 0.62 }),
+      industrialBlue: new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.34, metalness: 0.65 }),
+      castIron: new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.75 }),
+      pipeSolid: new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.35, metalness: 0.78 }),
+      stainlessSteel: new THREE.MeshStandardMaterial({ color: 0xd1d5db, roughness: 0.22, metalness: 0.88, side: THREE.DoubleSide }),
+      machinedSteel: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.28, metalness: 0.82 }),
+      brass: new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.28, metalness: 0.82 }),
+      valveOpen: new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.35, metalness: 0.42 }),
+      valveClosed: new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.35, metalness: 0.42 }),
+      filterCloth: new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: clothTex, bumpMap: clothTex, bumpScale: 0.022, roughness: 0.85, metalness: 0.02, side: THREE.DoubleSide
+      }),
+      filterCake: new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: cakeTex.map, bumpMap: cakeTex.bumpMap, bumpScale: 0.16, roughness: 0.88, metalness: 0.04
+      }),
+      gradientCake: new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: pressureGradTex, bumpMap: cakeTex.bumpMap, bumpScale: 0.05, roughness: 0.65, metalness: 0.05
+      }),
+      slurryStream: new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: slurryFlowTex, emissive: 0x78350f, emissiveIntensity: 0.15,
+        roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.82
+      }),
+      washStream: new THREE.MeshStandardMaterial({
+        color: 0x0ea5e9, map: washFlowTex, emissive: 0x0284c7, emissiveIntensity: 0.30,
+        roughness: 0.14, metalness: 0.05
+      }),
+      tankSlurryPool: new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: 0.18, metalness: 0.05, transparent: true, opacity: 0.9, depthWrite: false
+      }),
+      chamberFluidPool: new THREE.MeshStandardMaterial({
+        color: 0xffffff, roughness: 0.16, metalness: 0.05, transparent: true, opacity: 0.85
+      }),
+      filtrateStream: new THREE.MeshStandardMaterial({ transparent: true, opacity: 0.78,
+        color: 0x059669, map: filtrateFlowTex, emissive: 0x047857, emissiveIntensity: 0.35,
+        roughness: 0.12
+      }),
+      filtratePool: new THREE.MeshStandardMaterial({
+        color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.25,
+        roughness: 0.10, transparent: true, opacity: 0.86
+      }),
+      tankGlass: new THREE.MeshPhysicalMaterial({
+        color: 0xbae6fd, roughness: 0.08, metalness: 0.05,
+        transmission: 0.62, transparent: true, opacity: 0.38, ior: 1.48, side: THREE.DoubleSide
+      }),
+      sightGlassHousing: new THREE.MeshPhysicalMaterial({
+        color: 0xffffff, roughness: 0.05, metalness: 0.0,
+        transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false
+      }),
+      particle: new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.7, metalness: 0.05 }),
+      conveyorBelt: new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.85, metalness: 0.15 })
+    };
+
+    const machineGroup = new THREE.Group();
+    scene.add(machineGroup);
+
+    let rig = null;
+    let callouts3D = [];
+
+    /**
+     * Tubería sólida con mirilla continua (tubo de vidrio + 4 tensores metálicos).
+     * Nunca deja huecos ni piezas flotantes cuando la válvula está cerrada.
+     */
+    function createSightPipe(pStart, pEnd, outerR, fluidMat, parent = machineGroup) {
+      const vStart = new THREE.Vector3(...pStart);
+      const vEnd = new THREE.Vector3(...pEnd);
+      const dir = new THREE.Vector3().subVectors(vEnd, vStart);
+      const len = dir.length();
+      const mid = new THREE.Vector3().addVectors(vStart, vEnd).multiplyScalar(0.5);
+      const quat = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+
+      const pipeGroup = new THREE.Group();
+      pipeGroup.position.copy(mid);
+      pipeGroup.quaternion.copy(quat);
+
+      if (len > 0.36) {
+        const sightLen = len * 0.56;
+        const solidSegLen = (len - sightLen) / 2;
+
+        const seg1 = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, solidSegLen, 20), MAT.pipeSolid);
+        seg1.position.y = -len / 2 + solidSegLen / 2;
+        pipeGroup.add(seg1);
+
+        const seg2 = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, solidSegLen, 20), MAT.pipeSolid);
+        seg2.position.y = len / 2 - solidSegLen / 2;
+        pipeGroup.add(seg2);
+
+        [-sightLen / 2, sightLen / 2].forEach(yPos => {
+          const collar = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 1.28, outerR * 1.28, 0.045, 20), MAT.stainlessSteel);
+          collar.position.y = yPos;
+          pipeGroup.add(collar);
+        });
+
+        // Carcasa de vidrio continua + 4 tensores metálicos (siempre visibles incluso sin flujo)
+        const glassHousing = new THREE.Mesh(
+          new THREE.CylinderGeometry(outerR * 0.98, outerR * 0.98, sightLen, 20, 1, true),
+          MAT.sightGlassHousing
+        );
+        pipeGroup.add(glassHousing);
+
+        for (let r = 0; r < 4; r++) {
+          const ang = (r * Math.PI) / 2 + Math.PI / 4;
+          const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, sightLen, 8), MAT.stainlessSteel);
+          rod.position.set(Math.cos(ang) * outerR * 1.15, 0, Math.sin(ang) * outerR * 1.15);
+          pipeGroup.add(rod);
+        }
+
+        // Núcleo de fluido interior
+        const fluidMesh = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.86, outerR * 0.86, sightLen, 20), fluidMat);
+        pipeGroup.add(fluidMesh);
+        if (fluidMat === MAT.slurryStream) addParticles(fluidMesh, { kind: 'pipe', count: 70, radius: outerR * 0.8, len: sightLen, speed: 0.9, scale: 1 });
+        if (fluidMat === MAT.filtrateStream) addParticles(fluidMesh, { kind: 'pipe', count: 50, radius: outerR * 0.8, len: sightLen, speed: 0.9, scale: 0.6, turbid: true });
+
+        [-len / 2, len / 2].forEach(yPos => {
+          const flange = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 1.38, outerR * 1.38, 0.055, 20), MAT.stainlessSteel);
+          flange.position.y = yPos;
+          pipeGroup.add(flange);
+        });
+
+        parent.add(pipeGroup);
+        return fluidMesh;
+      } else {
+        const solidPipe = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, len, 20), MAT.pipeSolid);
+        pipeGroup.add(solidPipe);
+        [-len / 2, len / 2].forEach(yPos => {
+          const flange = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 1.38, outerR * 1.38, 0.055, 20), MAT.stainlessSteel);
+          flange.position.y = yPos;
+          pipeGroup.add(flange);
+        });
+        parent.add(pipeGroup);
+        return solidPipe;
+      }
+    }
+
+    function createElbowJoint(pos, radius, parent = machineGroup) {
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(radius * 1.28, 18, 18), MAT.pipeSolid);
+      elbow.position.set(...pos);
+      parent.add(elbow);
+      return elbow;
+    }
+
+    function createValveAssembly(pos, parent = machineGroup) {
+      const g = new THREE.Group();
+      g.position.set(...pos);
+
+      const body = new THREE.Mesh(new THREE.SphereGeometry(0.145, 16, 12), MAT.brass);
+      g.add(body);
+
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.22, 10), MAT.stainlessSteel);
+      stem.position.z = 0.15;
+      stem.rotation.x = Math.PI / 2;
+      g.add(stem);
+
+      const wheelGroup = new THREE.Group();
+      wheelGroup.position.z = 0.25;
+      const wheel = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.024, 8, 20), MAT.valveOpen);
+      wheelGroup.add(wheel);
+      const spoke1 = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.022, 0.022), MAT.stainlessSteel);
+      const spoke2 = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.22, 0.022), MAT.stainlessSteel);
+      wheelGroup.add(spoke1, spoke2);
+
+      g.add(wheelGroup);
+      parent.add(g);
+      return { group: g, wheel, wheelGroup };
+    }
+
+    function createCurvedLiquidJet(pStart, pControl, pEnd, radius, mat, parent = machineGroup) {
+      const curve = new THREE.QuadraticBezierCurve3(
+        new THREE.Vector3(...pStart),
+        new THREE.Vector3(...pControl),
+        new THREE.Vector3(...pEnd)
+      );
+      const geo = new THREE.TubeGeometry(curve, 16, radius, 12, false);
+      const mesh = new THREE.Mesh(geo, mat);
+      parent.add(mesh);
+      return mesh;
+    }
+
+    function createCentrifugalPump(pos, parent = machineGroup) {
+      const g = new THREE.Group();
+      g.position.set(...pos);
+
+      const skid = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.14, 0.58), MAT.castIron);
+      skid.position.y = -0.35;
+      g.add(skid);
+
+      const motor = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.52, 20), MAT.paintedSteel);
+      motor.rotation.z = Math.PI / 2;
+      motor.position.set(-0.26, -0.05, 0);
+      g.add(motor);
+
+      const rotorGroup = new THREE.Group();
+      rotorGroup.position.set(0.08, -0.05, 0);
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.26, 12), MAT.stainlessSteel);
+      shaft.rotation.z = Math.PI / 2;
+      rotorGroup.add(shaft);
+      for (let i = 0; i < 4; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.19, 0.025), MAT.brass);
+        fin.rotation.x = (i * Math.PI) / 2;
+        rotorGroup.add(fin);
+      }
+      g.add(rotorGroup);
+
+      const volute = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.22, 24), MAT.industrialBlue);
+      volute.rotation.x = Math.PI / 2;
+      volute.position.set(0.30, -0.02, 0);
+      g.add(volute);
+
+      parent.add(g);
+      return { group: g, rotorGroup, basePos: new THREE.Vector3(...pos) };
+    }
+
+    function createPressureGauge(pos, parent = machineGroup) {
+      const g = new THREE.Group();
+      g.position.set(...pos);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.24, 10), MAT.stainlessSteel);
+      stem.position.y = -0.14;
+      g.add(stem);
+
+      const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.07, 24), MAT.stainlessSteel);
+      dial.rotation.x = Math.PI / 2;
+      g.add(dial);
+
+      const face = new THREE.Mesh(new THREE.CircleGeometry(0.185, 24), new THREE.MeshBasicMaterial({ map: gaugeDialTex }));
+      face.position.z = 0.038;
+      g.add(face);
+
+      const needlePivot = new THREE.Group();
+      needlePivot.position.set(0, 0, 0.042);
+      const needle = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.14, 0.01), MAT.valveClosed);
+      needle.position.y = 0.055;
+      needlePivot.add(needle);
+      const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.015, 12), MAT.castIron);
+      cap.rotation.x = Math.PI / 2;
+      needlePivot.add(cap);
+
+      g.add(needlePivot);
+      parent.add(g);
+      return needlePivot;
+    }
+
+    function createReceivingTank(pos, radius, height, parent = machineGroup) {
+      const group = new THREE.Group();
+      group.position.set(...pos);
+
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(radius * 1.08, radius * 1.12, 0.08, 32), MAT.castIron);
+      base.position.y = -height / 2 - 0.04;
+      group.add(base);
+
+      const topRing = new THREE.Mesh(new THREE.TorusGeometry(radius, 0.03, 12, 32), MAT.stainlessSteel);
+      topRing.rotation.x = Math.PI / 2;
+      topRing.position.y = height / 2;
+      group.add(topRing);
+
+      const wall = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 32, 1, true), MAT.tankGlass);
+      group.add(wall);
+
+      for (let m = 1; m <= 4; m++) {
+        const mark = new THREE.Mesh(
+          new THREE.RingGeometry(radius * 0.99, radius * 1.01, 32, 1, 0, Math.PI * 0.4),
+          new THREE.MeshBasicMaterial({ color: 0x0284c7, side: THREE.DoubleSide })
+        );
+        mark.rotation.x = Math.PI / 2;
+        mark.position.y = -height / 2 + (height * m) / 5;
+        group.add(mark);
+      }
+
+      const liquid = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.95, radius * 0.95, height * 0.94, 32), MAT.filtratePool);
+      liquid.position.y = -height * 0.47;
+      liquid.scale.y = 0.001;
+      liquid.visible = false;
+      group.add(liquid);
+
+      parent.add(group);
+      return { liquid, height };
+    }
+
+    function deformCakeGeometry(geo, amp, flipGradientU = false) {
+      const pos = geo.attributes.position;
+      const uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        const noise = Math.sin(vx * 21.3 + vy * 14.7) * Math.cos(vz * 18.1 + vy * 10.2);
+        pos.setX(i, vx + noise * amp);
+        pos.setZ(i, vz + noise * amp * 0.65);
+        if (flipGradientU && uv) uv.setX(i, 1.0 - uv.getX(i));
+      }
+      geo.computeVertexNormals();
+      if (uv) uv.needsUpdate = true;
+    }
+
+    function buildPressMachine() {
+      while (machineGroup.children.length > 0) {
+        machineGroup.remove(machineGroup.children[0]);
+      }
+
+      rig = {
+        movableHead: null,
+        piston: null,
+        pump: null,
+        allCakes: [],
+        plateGroups: [],
+        frameGroups: [],
+        chambers: [],
+        tankChargeLiquids: [],
+        tankChargeJet: null,
+        valveCharge: null,
+        feedLiquids: [],
+        washLiquids: [],
+        internalFeedChannel: null,
+        internalWashChannel: null,
+        frameFeedJets: [],
+        plateDrainStreams: [],
+        dischargeLiquids: [],
+        receiverInletJet: null,
+        cockJets: [],
+        troughLiquid: null,
+        receiver: null,
+        gaugeP1: null,
+        gaugeP2: null,
+        valveFeed: null,
+        valveWash: null,
+        tankLiquid: null,
+        tankLevelFluid: null,
+        tankSurface: null,
+        agitator: null,
+        cakeHopperPile: null,
+        conveyorRollers: []
+      };
+
+      // 1. LÍNEA SUPERIOR DE CARGA Y LLENADO DEL TANQUE DE SUSPENSIÓN (V-00)
+      rig.tankChargeLiquids.push(createSightPipe([-6.65, 1.38, -0.22], [-5.55, 1.38, -0.22], 0.115, MAT.slurryStream));
+      createElbowJoint([-5.55, 1.38, -0.22], 0.115);
+      rig.tankChargeLiquids.push(createSightPipe([-5.55, 1.38, -0.22], [-5.55, 0.35, -0.22], 0.115, MAT.slurryStream));
+      rig.valveCharge = createValveAssembly([-6.10, 1.38, -0.22]);
+
+      const chargeJet = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 1.15, 16), MAT.slurryStream);
+      chargeJet.position.set(-5.55, -0.22, -0.22);
+      rig.tankChargeJet = chargeJet;
+      machineGroup.add(chargeJet);
+
+      // 2. TANQUE AGITADO DE SUSPENSIÓN
+      const tank = new THREE.Group();
+      tank.position.set(-5.25, -0.52, -0.22);
+
+      const tankWall = new THREE.Mesh(new THREE.CylinderGeometry(0.57, 0.57, 1.52, 32, 1, true), MAT.tankGlass);
+      tank.add(tankWall);
+      const tankBottom = new THREE.Mesh(new THREE.CircleGeometry(0.565, 32), MAT.castIron);
+      tankBottom.rotation.x = -Math.PI / 2; tankBottom.position.y = -0.76; tank.add(tankBottom);
+      const tankTop = new THREE.Mesh(new THREE.TorusGeometry(0.57, 0.045, 10, 32), MAT.stainlessSteel);
+      tankTop.rotation.x = Math.PI / 2; tankTop.position.y = 0.76; tank.add(tankTop);
+
+      const tankLiquid = new THREE.Mesh(new THREE.CylinderGeometry(0.535, 0.535, 1.32, 32), MAT.tankSlurryPool);
+      tankLiquid.position.y = -0.08;
+      tank.add(tankLiquid);
+      rig.tankLiquid = tankLiquid;
+      addParticles(tank, { kind: 'tank', count: 340, radius: 0.5, y0: -0.70, h: 1.25, scale: 1.0 });
+      const sediment = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.53, 0.12, 32), MAT.filterCake);
+      sediment.geometry.translate(0, 0.06, 0);
+      sediment.position.y = -0.755; sediment.visible = false; tank.add(sediment);
+      rig.sediment = sediment;
+
+      const surfaceGeo = new THREE.CircleGeometry(0.53, 48);
+      const surfaceMat = window.tankSurfaceMat = new THREE.MeshStandardMaterial({ color: 0x92400e, roughness: 0.25, metalness: 0.05, side: THREE.DoubleSide });
+      const tankSurface = new THREE.Mesh(surfaceGeo, surfaceMat);
+      tankSurface.rotation.x = -Math.PI / 2;
+      tankSurface.position.y = 0.58;
+      tank.add(tankSurface);
+      rig.tankSurface = tankSurface;
+
+      const tankLevel = new THREE.Mesh(new THREE.BoxGeometry(0.055, 1.25, 0.055), MAT.tankGlass);
+      tankLevel.position.set(0.58, -0.08, 0); tank.add(tankLevel);
+      const levelFluid = new THREE.Mesh(new THREE.BoxGeometry(0.028, 1.20, 0.028), MAT.slurryStream);
+      levelFluid.position.set(0.59, -0.08, 0); tank.add(levelFluid);
+      rig.tankLevelFluid = levelFluid;
+
+      for (const z of [-0.38, 0.38]) for (const x of [-0.38, 0.38]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.98, 0.09), MAT.castIron); leg.position.set(x, -1.24, z); tank.add(leg);
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.16), MAT.castIron); foot.position.set(x, -1.74, z); tank.add(foot);
+      }
+
+      const agitator = new THREE.Group();
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.22, 12), MAT.stainlessSteel); shaft.position.y = 0.15; agitator.add(shaft);
+      const impellerHub = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.12, 16), MAT.brass); impellerHub.position.y = -0.43; agitator.add(impellerHub);
+      for (let b = 0; b < 4; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.045, 0.075), MAT.stainlessSteel);
+        blade.position.y = -0.43; blade.rotation.y = b * Math.PI / 2; agitator.add(blade);
+      }
+      const agitatorMotor = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.17, 0.34, 20), MAT.paintedSteel);
+      agitatorMotor.position.y = 0.94;
+      tank.add(agitatorMotor);
+      tank.add(agitator); rig.agitator = agitator;
+      machineGroup.add(tank);
+
+      // 3. BOMBA CENTRÍFUGA REACTIVA Y TUBERÍAS SÓLIDAS
+      rig.pump = createCentrifugalPump([-3.75, -1.88, -0.15]);
+
+      rig.feedLiquids.push(createSightPipe([-4.68, -1.08, -0.22], [-4.32, -1.08, -0.22], 0.125, MAT.slurryStream));
+      createElbowJoint([-4.32, -1.08, -0.22], 0.125);
+      rig.feedLiquids.push(createSightPipe([-4.32, -1.08, -0.22], [-4.32, -1.86, -0.15], 0.125, MAT.slurryStream));
+      createElbowJoint([-4.32, -1.86, -0.15], 0.125);
+      rig.feedLiquids.push(createSightPipe([-4.32, -1.86, -0.15], [-3.75, -1.86, -0.15], 0.125, MAT.slurryStream));
+
+      rig.feedLiquids.push(createSightPipe([-3.45, -1.62, -0.15], [-3.45, 1.12, 0.25], 0.135, MAT.slurryStream));
+      createElbowJoint([-3.45, 1.12, 0.25], 0.135);
+      rig.feedLiquids.push(createSightPipe([-3.45, 1.12, 0.25], [-2.35, 1.12, 0.25], 0.135, MAT.slurryStream));
+      rig.valveFeed = createValveAssembly([-3.45, 0.15, 0.05]);
+      rig.gaugeP1 = createPressureGauge([-2.85, 1.48, 0.25]);
+
+      // Línea independiente de Agua de Lavado / Aire Comprimido
+      rig.washLiquids.push(createSightPipe([-4.05, 1.85, -0.35], [-3.45, 1.12, -0.35], 0.11, MAT.washStream));
+      createElbowJoint([-3.45, 1.12, -0.35], 0.11);
+      rig.washLiquids.push(createSightPipe([-3.45, 1.12, -0.35], [-2.35, 1.12, -0.35], 0.11, MAT.washStream));
+      rig.valveWash = createValveAssembly([-3.75, 1.48, -0.35]);
+
+      // 4. CABEZAL FIJO, RIELES, PUENTE POSTERIOR Y CILINDRO HIDRÁULICO
+      const fixedHead = new THREE.Mesh(new THREE.BoxGeometry(0.42, 2.52, 2.12), MAT.industrialBlue);
+      fixedHead.position.set(-2.35, 0.2, -0.05);
+      fixedHead.castShadow = true;
+      machineGroup.add(fixedHead);
+
+      [-0.98, 0.88].forEach(z => {
+        const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 6.8, 16), MAT.stainlessSteel);
+        rail.rotation.z = Math.PI / 2;
+        rail.position.set(1.05, 0.2, z);
+        machineGroup.add(rail);
+      });
+
+      [[-2.35, -0.92], [-2.35, 0.82], [4.35, -0.92], [4.35, 0.82]].forEach(([x, z]) => {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.30, 0.24), MAT.castIron);
+        leg.position.set(x, -1.68, z);
+        leg.castShadow = true;
+        machineGroup.add(leg);
+      });
+
+      const rearBridge = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.45, 2.12), MAT.industrialBlue);
+      rearBridge.position.set(4.35, 0.2, -0.05);
+      machineGroup.add(rearBridge);
+
+      const hydCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 1.35, 24), MAT.castIron);
+      hydCyl.rotation.z = Math.PI / 2;
+      hydCyl.position.set(3.65, 0.2, -0.05);
+      machineGroup.add(hydCyl);
+
+      // 5. PAQUETE DE PLACAS ACANALADAS Y MARCOS
+      const numPlates = 5;
+      const plateThick = 0.14;
+      const frameThick = 0.34;
+      const chamberH = 1.92;
+      const chamberD = 1.56;
+      const startX = -2.07;
+      const totalClosedLen = (numPlates - 1) * (plateThick + frameThick) + plateThick;
+
+      const internalFeed = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.065, 0.065, totalClosedLen + 0.08, 16),
+        MAT.slurryStream
+      );
+      internalFeed.rotation.z = Math.PI / 2;
+      internalFeed.position.set(startX + totalClosedLen / 2 - 0.04, 1.12, 0.25);
+      machineGroup.add(internalFeed);
+      rig.internalFeedChannel = internalFeed;
+
+      const internalWash = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.055, 0.055, totalClosedLen + 0.08, 16),
+        MAT.washStream
+      );
+      internalWash.rotation.z = Math.PI / 2;
+      internalWash.position.set(startX + totalClosedLen / 2 - 0.04, 1.12, -0.35);
+      machineGroup.add(internalWash);
+      rig.internalWashChannel = internalWash;
+
+      for (let i = 0; i < numPlates; i++) {
+        const closedPlateX = startX + i * (plateThick + frameThick);
+
+        const pGroup = new THREE.Group();
+        pGroup.position.set(closedPlateX, 0.2, -0.05);
+
+        const plateBody = new THREE.Mesh(new THREE.BoxGeometry(plateThick, 2.20, 1.78), MAT.castIron);
+        plateBody.castShadow = true;
+        pGroup.add(plateBody);
+
+        [0.30, -0.30].forEach(zEye => {
+          const gasket = new THREE.Mesh(new THREE.TorusGeometry(0.08, 0.015, 8, 20), MAT.brass);
+          gasket.rotation.y = Math.PI / 2;
+          gasket.position.set(0, 0.92, zEye);
+          pGroup.add(gasket);
+        });
+
+        for (let rz = -0.58; rz <= 0.58; rz += 0.19) {
+          if (i < numPlates - 1) {
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.014, chamberH - 0.08, 0.022), MAT.industrialBlue);
+            rib.position.set(plateThick / 2 + 0.004, 0, rz + 0.05);
+            pGroup.add(rib);
+
+            const drain = new THREE.Mesh(new THREE.CylinderGeometry(0.0065, 0.0065, chamberH - 0.14, 8), MAT.filtrateStream);
+            drain.position.set(plateThick / 2 - 0.001, 0, Math.min(0.64, rz + 0.12));
+            drain.visible = false;
+            pGroup.add(drain);
+            rig.plateDrainStreams.push(drain);
+          }
+          if (i > 0) {
+            const ribR = new THREE.Mesh(new THREE.BoxGeometry(0.014, chamberH - 0.08, 0.022), MAT.industrialBlue);
+            ribR.position.set(-plateThick / 2 - 0.004, 0, rz + 0.05);
+            pGroup.add(ribR);
+          }
+        }
+
+        [-0.93, 0.83].forEach(zHandle => {
+          const ear = new THREE.Mesh(new THREE.BoxGeometry(plateThick, 0.16, 0.22), MAT.machinedSteel);
+          ear.position.set(0, 0, zHandle);
+          pGroup.add(ear);
+        });
+
+        if (i < numPlates - 1) {
+          const clothL = new THREE.Mesh(new THREE.BoxGeometry(0.014, chamberH, chamberD), MAT.filterCloth);
+          clothL.position.set(plateThick / 2 + 0.012, 0, 0.05);
+          pGroup.add(clothL);
+        }
+        if (i > 0) {
+          const clothR = new THREE.Mesh(new THREE.BoxGeometry(0.014, chamberH, chamberD), MAT.filterCloth);
+          clothR.position.set(-plateThick / 2 - 0.012, 0, 0.05);
+          pGroup.add(clothR);
+        }
+
+        const cockBody = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.30, 12), MAT.brass);
+        cockBody.rotation.x = Math.PI / 2;
+        cockBody.position.set(0, -1.02, 0.96);
+        pGroup.add(cockBody);
+
+        const cockHandle = new THREE.Mesh(new THREE.BoxGeometry(0.025, 0.11, 0.025), MAT.valveOpen);
+        cockHandle.position.set(0, -0.94, 1.02);
+        pGroup.add(cockHandle);
+
+        // El chorro nace en la boquilla del grifo (grupo propio para que escalar el grosor no lo desplace)
+        const cockJet = new THREE.Group();
+        cockJet.position.set(0, -1.03, 1.10);
+        pGroup.add(cockJet);
+        // Termina justo en la superficie del líquido de la canaleta (y ≈ -1.11 en el mundo)
+        createCurvedLiquidJet([0, 0, 0], [0, -0.03, 0.02], [0, -0.28, 0.02], 0.015, MAT.filtrateStream, cockJet);
+        const jetCarrier = new THREE.Group(); jetCarrier.position.set(0, -0.15, 0.02); cockJet.add(jetCarrier);
+        addParticles(jetCarrier, { kind: 'pipe', count: 14, radius: 0.012, len: 0.24, speed: 0.5, scale: 0.6, turbid: true });
+        const lip = new THREE.Mesh(new THREE.SphereGeometry(0.017, 10, 8), MAT.filtrateStream);
+        cockJet.add(lip);
+        cockJet.visible = false;
+        rig.cockJets.push(cockJet);
+
+        machineGroup.add(pGroup);
+        rig.plateGroups.push({ group: pGroup, closedX: closedPlateX, index: i });
+
+        if (i < numPlates - 1) {
+          const closedFrameX = closedPlateX + plateThick / 2 + frameThick / 2;
+
+          const fGroup = new THREE.Group();
+          fGroup.position.set(closedFrameX, 0.2, -0.05);
+
+          const frameTop = new THREE.Mesh(new THREE.BoxGeometry(frameThick, 0.14, 1.78), MAT.machinedSteel);
+          frameTop.position.set(0, 1.03, 0);
+          fGroup.add(frameTop);
+
+          const frameBot = new THREE.Mesh(new THREE.BoxGeometry(frameThick, 0.14, 1.78), MAT.machinedSteel);
+          frameBot.position.set(0, -1.03, 0);
+          fGroup.add(frameBot);
+
+          const frameBack = new THREE.Mesh(new THREE.BoxGeometry(frameThick, 2.20, 0.14), MAT.castIron);
+          frameBack.position.set(0, 0, -0.82);
+          fGroup.add(frameBack);
+
+          [-0.93, 0.83].forEach(zHandle => {
+            const ear = new THREE.Mesh(new THREE.BoxGeometry(frameThick, 0.16, 0.22), MAT.machinedSteel);
+            ear.position.set(0, 0, zHandle);
+            fGroup.add(ear);
+          });
+
+          const feedJet = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.055, 0.36, 14), MAT.slurryStream);
+          feedJet.position.set(0, 0.78, 0.30);
+          feedJet.visible = false;
+          fGroup.add(feedJet);
+          rig.frameFeedJets.push(feedJet);
+
+          const chamberW = frameThick - 0.036;
+          const slurryVol = new THREE.Mesh(
+            new THREE.BoxGeometry(chamberW, chamberH - 0.02, chamberD - 0.02),
+            MAT.chamberFluidPool
+          );
+          slurryVol.position.set(0, -(chamberH - 0.02) / 2, 0.05);
+          slurryVol.scale.y = 0.001;
+          slurryVol.visible = false;
+          slurryVol.userData = { baseY: -(chamberH - 0.02) / 2, fullH: chamberH - 0.02 };
+          fGroup.add(slurryVol);
+
+          const maxCakeW = chamberW * 0.48;
+          const geoL = new THREE.BoxGeometry(maxCakeW, chamberH - 0.02, chamberD - 0.02, 4, 14, 14);
+          deformCakeGeometry(geoL, 0.015, false);
+          const cakeL = new THREE.Mesh(geoL, MAT.filterCake);
+          cakeL.castShadow = true;
+          cakeL.visible = false;
+          cakeL.userData = { wallX: -frameThick / 2 + 0.018, maxW: maxCakeW };
+          fGroup.add(cakeL);
+          rig.allCakes.push(cakeL);
+
+          const geoR = new THREE.BoxGeometry(maxCakeW, chamberH - 0.02, chamberD - 0.02, 4, 14, 14);
+          deformCakeGeometry(geoR, 0.015, true);
+          const cakeR = new THREE.Mesh(geoR, MAT.filterCake);
+          cakeR.castShadow = true;
+          cakeR.visible = false;
+          cakeR.userData = { wallX: frameThick / 2 - 0.018, maxW: maxCakeW };
+          fGroup.add(cakeR);
+          rig.allCakes.push(cakeR);
+
+          machineGroup.add(fGroup);
+          rig.frameGroups.push({ group: fGroup, closedX: closedFrameX, index: i });
+          rig.chambers.push({ cakeL, cakeR, slurryVol, frameGroup: fGroup, index: i });
+        }
+      }
+
+      const closedMovableX = startX + (numPlates - 1) * (plateThick + frameThick) + plateThick / 2 + 0.18;
+      const movableHead = new THREE.Mesh(new THREE.BoxGeometry(0.36, 2.52, 2.12), MAT.industrialBlue);
+      movableHead.position.set(closedMovableX, 0.2, -0.05);
+      movableHead.castShadow = true;
+      movableHead.userData = { closedX: closedMovableX };
+      machineGroup.add(movableHead);
+      rig.movableHead = movableHead;
+
+      const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 3.2, 20), MAT.stainlessSteel);
+      piston.rotation.z = Math.PI / 2;
+      piston.position.set(closedMovableX + 1.6, 0.2, -0.05);
+      piston.userData = { closedX: closedMovableX + 1.6 };
+      machineGroup.add(piston);
+      rig.piston = piston;
+
+      // 6. TOLVA INFERIOR Y BANDA TRANSPORTADORA
+      const beltFrame = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.14, 1.56), MAT.castIron);
+      beltFrame.position.set(-0.35, -2.18, -0.05);
+      machineGroup.add(beltFrame);
+
+      const beltSurface = new THREE.Mesh(new THREE.BoxGeometry(3.68, 0.04, 1.46), MAT.conveyorBelt);
+      beltSurface.position.set(-0.35, -2.09, -0.05);
+      machineGroup.add(beltSurface);
+
+      for (let rx = -2.05; rx <= 1.35; rx += 0.48) {
+        const roller = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.60, 14), MAT.stainlessSteel);
+        roller.rotation.x = Math.PI / 2;
+        roller.position.set(rx, -2.18, -0.05);
+        machineGroup.add(roller);
+        rig.conveyorRollers.push(roller);
+      }
+
+      const cakePile = new THREE.Mesh(
+        new THREE.BoxGeometry(3.2, 0.26, 1.38),
+        MAT.filterCake
+      );
+      cakePile.position.set(-0.35, -1.96, -0.05);
+      cakePile.scale.y = 0.001;
+      cakePile.visible = false;
+      machineGroup.add(cakePile);
+      rig.cakeHopperPile = cakePile;
+
+      // 7. CANALETA RECOLECTORA FRONTAL Y DESCARGA POR GRAVEDAD AL TANQUE RECEPTOR
+      const troughBack = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.22, 0.04), MAT.stainlessSteel);
+      troughBack.position.set(-1.05, -1.12, 0.90); machineGroup.add(troughBack);
+      const troughBot = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.04, 0.34), MAT.stainlessSteel);
+      troughBot.position.set(-1.05, -1.22, 1.06); machineGroup.add(troughBot);
+      const troughFront = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.16, 0.03), MAT.tankGlass);
+      troughFront.position.set(-1.05, -1.14, 1.22); machineGroup.add(troughFront);
+
+      const troughLiquid = new THREE.Mesh(new THREE.BoxGeometry(2.48, 0.10, 0.28), MAT.filtrateStream);
+      troughLiquid.position.set(-1.05, -1.16, 1.06);
+      troughLiquid.visible = false;
+      machineGroup.add(troughLiquid);
+      rig.troughLiquid = troughLiquid;
+      const troughCarrier = new THREE.Group(); troughCarrier.rotation.z = Math.PI / 2; troughCarrier.scale.set(0.35, 1, 1);
+      troughLiquid.add(troughCarrier);
+      addParticles(troughCarrier, { kind: 'pipe', count: 90, radius: 0.12, len: 2.4, speed: 0.4, scale: 0.6, turbid: true });
+
+      rig.dischargeLiquids.push(createSightPipe([0.22, -1.16, 1.06], [0.22, -1.16, 2.15], 0.105, MAT.filtrateStream));
+      createElbowJoint([0.22, -1.16, 2.15], 0.105);
+      rig.dischargeLiquids.push(createSightPipe([0.22, -1.16, 2.15], [1.15, -1.16, 2.15], 0.105, MAT.filtrateStream));
+      createElbowJoint([1.15, -1.16, 2.15], 0.105);
+      rig.dischargeLiquids.push(createSightPipe([1.15, -1.16, 2.15], [1.15, -1.32, 2.15], 0.105, MAT.filtrateStream));
+
+      const inletJet = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 0.85, 16), MAT.filtrateStream);
+      inletJet.position.set(1.15, -1.75, 2.15);
+      inletJet.visible = false;
+      machineGroup.add(inletJet);
+      rig.receiverInletJet = inletJet;
+
+      rig.gaugeP2 = createPressureGauge([0.22, -0.90, 1.62]); // montado sobre la tubería de filtrado
+      rig.receiver = createReceivingTank([1.15, -1.93, 2.15], 0.54, 0.72);
+
+      callouts3D = [
+        { text: '1. Carga Superior Tanque (V-00)', pos: [-6.10, 1.52, -0.15], color: 'amber' },
+        { text: '2. Tanque Agitado Suspensión', pos: [-5.25, 0.35, 0.25], color: 'amber' },
+        { text: '3. Bomba y Manómetro P₁', pos: [-3.65, -1.25, 0.10], color: 'amber' },
+        { text: '4. Cámaras y Tortas (Lc)', pos: [-1.15, 0.55, 0.85], color: 'amber' },
+        { text: '5. Canaleta y Descarga Receptor (V)', pos: [1.15, -1.02, 2.15], color: 'emerald' },
+        { text: '6. Cilindro Hidráulico y Banda Torta', pos: [2.85, 0.65, 0.15], color: 'slate' }
+      ];
+    }
+
+    function update3DScene(dt) {
+      if (!rig) return;
+
+      const p = state.progress / 100;
+      let filtFrac = p;
+      let cakeFactor = 0.0;
+      let openProgress = 0;
+
+      if (p <= 0.58) {
+        filtFrac = Math.max(0, Math.min(1, (p - FILT0) / (0.58 - FILT0)));
+        cakeFactor = state.cakeFrac || 0;
+      } else if (p <= 0.85) {
+        filtFrac = 1.0;
+        cakeFactor = 1.0;
+      } else {
+        openProgress = (p - 0.85) / 0.15;
+        filtFrac = Math.max(0, 1 - openProgress);
+        cakeFactor = 1.0;
+      }
+
+      const flowSpeed = (0.35 + (state.Q_Ls / 15)) * visDrive();
+      const t = state.timeAnim * visDrive();
+
+      const isFeedStage = state.phaseName === 'llenado' && p > 0.002;
+      const isWashOrBlow = (state.phaseName === 'lavado' || state.phaseName === 'soplado');
+      const isFlowing = (isFeedStage || isWashOrBlow);
+      const isChargingTank = (p >= 0 && p <= 0.22);
+
+      if (state.phaseName === 'lavado') {
+        MAT.washStream.color.setHex(0x0ea5e9);
+        MAT.chamberFluidPool.color.setHex(0x38bdf8); MAT.chamberFluidPool.map = null; MAT.chamberFluidPool.needsUpdate = true;
+      } else if (state.phaseName === 'soplado') {
+        MAT.washStream.color.setHex(0x93c5fd);
+        MAT.chamberFluidPool.color.setHex(0xbae6fd);
+      } else {
+        MAT.slurryStream.color.setHex(0xffffff);
+        MAT.chamberFluidPool.color.setHex(0xffffff); if (MAT.chamberFluidPool.map !== slurryFlowTex) { MAT.chamberFluidPool.map = slurryFlowTex; MAT.chamberFluidPool.needsUpdate = true; }
+      }
+
+      if (rig.valveCharge) {
+        rig.valveCharge.wheel.material = isChargingTank ? MAT.valveOpen : MAT.valveClosed;
+        const targetRot = isChargingTank ? Math.PI * 1.5 : 0;
+        rig.valveCharge.wheelGroup.rotation.z = THREE.MathUtils.lerp(rig.valveCharge.wheelGroup.rotation.z, targetRot, Math.min(1, dt * 5));
+      }
+      if (rig.valveFeed && rig.valveWash) {
+        rig.valveFeed.wheel.material = isFeedStage ? MAT.valveOpen : MAT.valveClosed;
+        rig.valveWash.wheel.material = isWashOrBlow ? MAT.valveOpen : MAT.valveClosed;
+        const targetFeedRot = isFeedStage ? Math.PI * 1.5 * visDrive() : 0;
+        const targetWashRot = isWashOrBlow ? Math.PI * 1.5 : 0;
+        rig.valveFeed.wheelGroup.rotation.z = THREE.MathUtils.lerp(rig.valveFeed.wheelGroup.rotation.z, targetFeedRot, Math.min(1, dt * 5));
+        rig.valveWash.wheelGroup.rotation.z = THREE.MathUtils.lerp(rig.valveWash.wheelGroup.rotation.z, targetWashRot, Math.min(1, dt * 5));
+      }
+
+      if (rig.pump) {
+        if (isFeedStage && state.playing) {
+          rig.pump.rotorGroup.rotation.x += dt * (8.0 * visDrive() + state.live_dP_kPa * 0.015);
+        }
+        rig.pump.group.position.y = rig.pump.basePos.y;
+      }
+
+      const targetCakeMat = state.showGradient ? MAT.gradientCake : MAT.filterCake;
+      rig.allCakes.forEach(mesh => {
+        if (mesh.material !== targetCakeMat) mesh.material = targetCakeMat;
+      });
+
+      if (state.playing && (isFlowing || isChargingTank)) {
+        slurryFlowTex.offset.y -= dt * (1.8 + visDrive() * 1.4);
+        washFlowTex.offset.y -= dt * (1.8 + visDrive() * 1.4);
+        filtrateFlowTex.offset.y -= dt * (1.5 + flowSpeed * 1.8);
+      }
+
+      rig.tankChargeLiquids.forEach(cl => { cl.visible = isChargingTank; });
+      rig.feedLiquids.forEach(fl => { fl.visible = isFeedStage; });
+      rig.washLiquids.forEach(wl => { wl.visible = isWashOrBlow; });
+
+      if (rig.internalFeedChannel) rig.internalFeedChannel.visible = isFeedStage;
+      if (rig.internalWashChannel) rig.internalWashChannel.visible = isWashOrBlow;
+
+      const fillLvlJet = state.phaseName === 'llenado' ? Math.min(1, p / FILL_P) : 1;
+      rig.frameFeedJets.forEach((fj, i) => {
+        fj.visible = isFlowing;
+        // El chorro cae desde la entrada superior hasta la superficie de la suspensión en la cámara
+        const ch = rig.chambers[i];
+        if (ch) {
+          const fullH = ch.slurryVol.userData.fullH;
+          const topY = 0.96, surf = -fullH / 2 + fullH * fillLvlJet;
+          const h = Math.max(0.06, topY - surf);
+          fj.scale.y = h / 0.36; fj.position.y = topY - h / 2;
+        }
+        fj.material = isWashOrBlow ? MAT.washStream : MAT.slurryStream;
+      });
+
+      rig.plateDrainStreams.forEach(ds => {
+        ds.visible = isFlowing && p > FILT0;
+      });
+
+      rig.dischargeLiquids.forEach(dl => { dl.visible = isFlowing && p > FILT0 + 0.008; });
+      if (rig.troughLiquid) rig.troughLiquid.visible = isFlowing && p > FILT0 + 0.004;
+
+      const clarityNorm = Math.max(0, Math.min(1, (state.clarity - 12) / 87.6));
+      VIS.turbidity = isWashOrBlow ? 0 : 1 - clarityNorm;
+      MAT.filtrateStream.color.setHex(VIS.filtrate).lerp(_turbid.setHex(VIS.slurry), 0.9 * VIS.turbidity);
+      MAT.filtrateStream.opacity = 0.7 + 0.28 * VIS.turbidity;
+      MAT.filtrateStream.color.lerp(_turbid.setHex(0x38bdf8), 0.35 * (1 - VIS.turbidity));
+      MAT.filtratePool.color.copy(MAT.filtrateStream.color);
+      MAT.filtratePool.opacity = 0.75 + VIS.turbidity * 0.2;
+
+      if (rig.gaugeP1) {
+        const dpFrac = THREE.MathUtils.clamp((isFlowing ? state.live_dP_kPa : 0) / 600, 0, 1);
+        const targetAngle = 2.35 - dpFrac * 4.70;
+        rig.gaugeP1.rotation.z = THREE.MathUtils.lerp(rig.gaugeP1.rotation.z, targetAngle, Math.min(1, dt * 8));
+      }
+      if (rig.gaugeP2) {
+        rig.gaugeP2.rotation.z = 2.28;
+      }
+
+      const jetThickness = THREE.MathUtils.clamp(0.55 + (state.Q_Ls / 12) * 0.85, 0.45, 1.55);
+
+      const receiverLevel = p <= 0.58 ? 0.78 * (state.V / (state.V_max || 1)) : Math.min(1, 0.78 + 0.22 * (p - 0.58) / 0.27);
+      if (rig.receiver) {
+        if (receiverLevel <= 0.005) {
+          rig.receiver.liquid.visible = false;
+        } else {
+          rig.receiver.liquid.visible = true;
+          rig.receiver.liquid.scale.y = receiverLevel;
+          rig.receiver.liquid.position.y = -rig.receiver.height * 0.47 + (receiverLevel * rig.receiver.height * 0.94) / 2;
+        }
+
+        if (rig.receiverInletJet) {
+          rig.receiverInletJet.visible = isFlowing && p > FILT0 + 0.012;
+          const nozzleY = -1.32;
+          const surfY = -1.93 - rig.receiver.height * 0.47 + receiverLevel * rig.receiver.height * 0.94;
+          const jetH = Math.max(0.05, nozzleY - surfY);
+          rig.receiverInletJet.scale.set(jetThickness, jetH / 0.85, jetThickness);
+          rig.receiverInletJet.position.y = nozzleY - jetH / 2;
+        }
+      }
+
+      if (rig.agitator && state.playing) rig.agitator.rotation.y += dt * 2.4;
+      updateParticles(dt, isFlowing || isChargingTank);
+
+      // Nivel del tanque: sube mientras V-00 carga más de lo que bombea la prensa,
+      // baja sólo mientras la bomba alimenta (V-01 abierta) y queda fijo al cerrarse.
+      let feedFraction;
+      if (p <= 0.22) feedFraction = 0.55 + (p / 0.22) * 0.41;
+      else if (p <= 0.58) feedFraction = 0.96 - ((p - 0.22) / 0.36) * 0.66;
+      else feedFraction = 0.30;
+
+      const liquidTopY = -0.74 + 1.32 * feedFraction;
+      if (rig.tankLiquid) {
+        rig.tankLiquid.scale.y = feedFraction;
+        rig.tankLiquid.position.y = -0.74 + (1.32 * feedFraction) / 2;
+      }
+      if (rig.tankLevelFluid) {
+        rig.tankLevelFluid.scale.y = feedFraction;
+        rig.tankLevelFluid.position.y = -0.68 + (1.20 * feedFraction) / 2;
+      }
+      if (rig.tankSurface) {
+        rig.tankSurface.position.y = liquidTopY;
+        const pos = rig.tankSurface.geometry.attributes.position;
+        for (let i = 0; i < pos.count; i++) {
+          const x = pos.getX(i), y = pos.getY(i);
+          const r = Math.sqrt(x * x + y * y);
+          pos.setZ(i, (Math.sin(r * 18 - t * 2.2) * 0.009 + Math.sin(x * 13 + t * 1.4) * 0.004) * Math.max(0, 1 - r / 0.53));
+        }
+        pos.needsUpdate = true;
+        rig.tankSurface.geometry.computeVertexNormals();
+      }
+
+      if (rig.tankChargeJet) {
+        rig.tankChargeJet.visible = isChargingTank;
+        const nozzleWorldY = 0.35;
+        const surfWorldY = -0.52 + liquidTopY;
+        const jetH = Math.max(0.05, nozzleWorldY - surfWorldY);
+        rig.tankChargeJet.scale.y = jetH / 1.15;
+        rig.tankChargeJet.position.y = nozzleWorldY - jetH / 2;
+      }
+
+      rig.cockJets.forEach(jet => {
+        jet.visible = isFlowing && p > FILT0;
+        jet.scale.set(jetThickness, 1, jetThickness);
+      });
+
+      const headTravel = THREE.MathUtils.clamp(openProgress / 0.25, 0, 1) * 1.95;
+      if (rig.movableHead) {
+        rig.movableHead.position.x = rig.movableHead.userData.closedX + headTravel;
+      }
+      if (rig.piston) {
+        rig.piston.position.x = rig.piston.userData.closedX + headTravel;
+      }
+
+      const numChambers = rig.chambers.length;
+      const gapStep = 0.42;
+      const chamberShifts = new Array(numChambers).fill(0);
+      const chamberDrops = new Array(numChambers).fill(0);
+
+      if (openProgress > 0.15) {
+        const seqPhase = (openProgress - 0.15) / 0.85;
+        for (let rev = 0; rev < numChambers; rev++) {
+          const idx = numChambers - 1 - rev;
+          const localOpen = THREE.MathUtils.clamp(seqPhase * numChambers - rev, 0, 1);
+
+          for (let k = idx; k < numChambers; k++) {
+            chamberShifts[k] += localOpen * gapStep;
+          }
+
+          if (localOpen > 0.45) {
+            chamberDrops[idx] = THREE.MathUtils.clamp((localOpen - 0.45) / 0.55, 0, 1);
+          }
+        }
+      }
+
+      rig.plateGroups.forEach(pl => {
+        if (pl.index === 0) {
+          pl.group.position.x = pl.closedX;
+        } else {
+          pl.group.position.x = pl.closedX + chamberShifts[pl.index - 1];
+        }
+      });
+
+      const fillLevel = state.phaseName === 'descarga' ? 0 : state.phaseName === 'llenado' ? Math.min(1, p / FILL_P) : 1;
+      let totalDroppedCakes = 0;
+      const cakeFill = state.phaseName === 'llenado' ? Math.max(0.01, fillLevel) : 1;
+
+      rig.chambers.forEach(ch => {
+        const idx = ch.index;
+        const shiftLeft = idx === 0 ? 0 : chamberShifts[idx - 1];
+        const shiftRight = chamberShifts[idx];
+        ch.frameGroup.position.x = rig.frameGroups[idx].closedX + 0.5 * (shiftLeft + shiftRight);
+
+        const drop = chamberDrops[idx];
+        totalDroppedCakes += drop;
+        const dropY = -drop * 2.05;
+
+        if (cakeFactor <= 0.001 || drop >= 0.99) {
+          ch.cakeL.visible = false;
+          ch.cakeR.visible = false;
+        } else {
+          ch.cakeL.visible = true;
+          ch.cakeR.visible = true;
+
+          // La torta sólo cubre la parte de la tela mojada por la suspensión y es delgada durante el llenado
+          // El crecimiento depende de la masa acumulada; la anchura visible se
+          // corrige por la compactación calculada (volumen de torta = Vs/(1−ε)).
+          const cf = Math.min(1, cakeFactor * cakeFill * Math.min(1, state.compactionRatio || 1));
+          const fh = ch.slurryVol.userData.fullH;
+          const cy = dropY + (-fh / 2 + fh * cakeFill / 2);
+          ch.cakeL.scale.y = ch.cakeR.scale.y = Math.max(0.01, cakeFill);
+          const w = ch.cakeL.userData.maxW * cf;
+          ch.cakeL.scale.x = Math.max(0.001, cf);
+          const halfGap = (shiftRight - shiftLeft) * 0.45;
+          ch.cakeL.position.set(ch.cakeL.userData.wallX - halfGap + w / 2, cy, 0.05);
+
+          ch.cakeR.scale.x = Math.max(0.001, cf);
+          ch.cakeR.position.set(ch.cakeR.userData.wallX + halfGap - w / 2, cy, 0.05);
+        }
+
+        if (fillLevel <= 0.005 || state.phaseName === 'descarga') {
+          ch.slurryVol.visible = false;
+        } else {
+          ch.slurryVol.visible = true;
+          ch.slurryVol.scale.x = Math.max(0.04, 1 - cakeFactor * cakeFill * 0.95);
+          ch.slurryVol.scale.y = fillLevel;
+          ch.slurryVol.position.y = ch.slurryVol.userData.baseY + (ch.slurryVol.userData.fullH * fillLevel) / 2;
+        }
+      });
+
+      if (rig.cakeHopperPile) {
+        const pileFrac = totalDroppedCakes / numChambers;
+        if (pileFrac <= 0.01) {
+          rig.cakeHopperPile.visible = false;
+        } else {
+          rig.cakeHopperPile.visible = true;
+          rig.cakeHopperPile.scale.y = pileFrac;
+          rig.cakeHopperPile.position.y = -2.06 + (0.26 * pileFrac) / 2;
+          if (state.playing) {
+            rig.conveyorRollers.forEach(r => { r.rotation.z -= dt * 3.0; });
+          }
+        }
+      }
+
+      if (camAnim.active) {
+        camera.position.lerp(camAnim.goalPos, Math.min(1, dt * 6.5));
+        controls.target.lerp(camAnim.goalTarget, Math.min(1, dt * 6.5));
+        if (camera.position.distanceTo(camAnim.goalPos) < 0.02) {
+          camAnim.active = false;
+        }
+      }
+    }
+
+    function updateProjectedLabels() {
+      const layer = document.getElementById('labels-layer');
+      if (!state.showLabels) {
+        if (layer._last !== '') { layer.innerHTML = ''; layer._last = ''; }
+        return;
+      }
+
+      const w = container.clientWidth;
+      const h = container.clientHeight;
+      let html = '';
+
+      callouts3D.forEach(item => {
+        const v = new THREE.Vector3(...item.pos);
+        v.project(camera);
+        if (v.z > 1) return;
+
+        const x = (v.x * 0.5 + 0.5) * w;
+        const y = (-(v.y * 0.5) + 0.5) * h;
+
+        const colorMap = {
+          amber: 'border-amber-400 text-amber-900 bg-white/95',
+          cyan: 'border-cyan-400 text-cyan-900 bg-white/95',
+          emerald: 'border-emerald-400 text-emerald-900 bg-white/95',
+          slate: 'border-slate-400 text-slate-800 bg-white/95'
+        };
+        const dotMap = {
+          amber: 'bg-amber-600',
+          cyan: 'bg-cyan-600',
+          emerald: 'bg-emerald-600',
+          slate: 'bg-slate-600'
+        };
+
+        html += `
+          <div class="callout-label flex items-center gap-1.5 px-2 py-0.5 rounded-md border text-[10px] font-bold shadow-md backdrop-blur-sm ${colorMap[item.color]}"
+               style="left:${x.toFixed(1)}px; top:${y.toFixed(1)}px;">
+            <span class="w-1.5 h-1.5 rounded-full ${dotMap[item.color]}"></span>
+            <span>${item.text}</span>
+          </div>
+        `;
+      });
+
+      if (layer._last !== html) { layer.innerHTML = html; layer._last = html; }
+    }
+
+    function renderRuthChart() {
+      const rc = document.getElementById('ruthChart');
+      const rctx = rc.getContext('2d');
+      const w = rc.width;
+      const h = rc.height;
+      rctx.clearRect(0, 0, w, h);
+
+      const padL = 38, padR = 12, padT = 12, padB = 22;
+      const plotW = w - padL - padR;
+      const plotH = h - padT - padB;
+
+      rctx.strokeStyle = '#e2e8f0';
+      rctx.lineWidth = 1;
+      for (let g = 1; g <= 3; g++) {
+        const gy = padT + (plotH * g) / 4;
+        rctx.beginPath(); rctx.moveTo(padL, gy); rctx.lineTo(padL + plotW, gy); rctx.stroke();
+      }
+
+      rctx.strokeStyle = '#94a3b8';
+      rctx.beginPath();
+      rctx.moveTo(padL, padT); rctx.lineTo(padL, padT + plotH); rctx.lineTo(padL + plotW, padT + plotH);
+      rctx.stroke();
+
+      if (state.chartSeries.length === 0) return;
+
+      const maxX = Math.max(0.1, state.chartSeries[state.chartSeries.length - 1].x);
+      const maxY = Math.max(10, state.chartSeries[state.chartSeries.length - 1].y * 1.15);
+
+      if (state.baselineSeries.length > 0) {
+        rctx.save();
+        rctx.setLineDash([4, 4]);
+        rctx.strokeStyle = 'rgba(100, 116, 139, 0.45)';
+        rctx.lineWidth = 1.4;
+        rctx.beginPath();
+        state.baselineSeries.forEach((pt, i) => {
+          const x = padL + Math.min(1.1, pt.x / maxX) * plotW;
+          const y = padT + plotH - Math.min(1.1, pt.y / maxY) * plotH;
+          if (i === 0) rctx.moveTo(x, y); else rctx.lineTo(x, y);
+        });
+        rctx.stroke();
+        rctx.restore();
+      }
+
+      rctx.strokeStyle = state.opMode === 'const_dp' ? '#0284c7' : '#e11d48';
+      rctx.lineWidth = 2.2;
+      rctx.beginPath();
+      state.chartSeries.forEach((pt, i) => {
+        const x = padL + (pt.x / maxX) * plotW;
+        const y = padT + plotH - (pt.y / maxY) * plotH;
+        if (i === 0) rctx.moveTo(x, y); else rctx.lineTo(x, y);
+      });
+      rctx.stroke();
+
+      const currX = state.opMode === 'const_dp' ? Math.max(0.01, state.V) : Math.max(0.1, state.t_sec);
+      const currY = state.opMode === 'const_dp'
+        ? (state.Kp / 2) * currX + state.B
+        : state.live_dP_kPa;
+
+      const cx = padL + Math.min(1, currX / maxX) * plotW;
+      const cy = padT + plotH - Math.min(1, currY / maxY) * plotH;
+
+      rctx.beginPath();
+      rctx.arc(cx, cy, 5, 0, Math.PI * 2);
+      rctx.fillStyle = '#059669';
+      rctx.fill();
+      rctx.strokeStyle = '#ffffff';
+      rctx.lineWidth = 1.5;
+      rctx.stroke();
+
+      rctx.fillStyle = '#475569';
+      rctx.font = '10px JetBrains Mono, monospace';
+      rctx.fillText(state.opMode === 'const_dp' ? 't/V' : 'ΔP', 4, padT + 8);
+      rctx.fillText('0', padL - 10, padT + plotH + 3);
+      rctx.fillText(
+        state.opMode === 'const_dp' ? `V (${maxX.toFixed(1)} m³)` : `t (${maxX.toFixed(0)} s)`,
+        padL + plotW - 68,
+        h - 5
+      );
+    }
+
+    function exportCSV() {
+      const A = PRESS_SPEC.area;
+      const dP0 = 100000;
+      const P_MAX = PRESS_SPEC.maxP_kPa * 1000;
+      const c0 = state.c_kgm3;
+      const eps_est = Math.max(0.18, state.eps0 * Math.pow(Math.max(1, state.dP_kPa * 1000) / dP0, -0.12 * state.s_comp));
+      const m_est = 1 + (state.rho_f / state.rho_p) * (eps_est / Math.max(0.05, 1 - eps_est));
+      const c_eff = c0 / Math.max(0.25, 1 - (m_est * c0) / state.rho_f);
+      const Lmax = PRESS_SPEC.maxLc / 1000;
+      const V_max = (state.rho_p * (1 - eps_est) * A * Lmax) / Math.max(1e-9, c_eff);
+      const Qset = A * 1.45e-3 * state.qFactor;
+      const a0 = (150 * (1 - state.eps0)) /
+        (Math.pow(state.phi_s, 2) * Math.pow(state.Dp, 2) * state.rho_p * Math.pow(state.eps0, 3));
+      const alphaAt = dPc => (1 - state.s_comp) * a0 * Math.pow(Math.max(1, dPc) / dP0, state.s_comp);
+
+      let csv = 'Paso,Modo_Operacion,Volumen_V_m3,Tiempo_t_s,t_sobre_V_s_m3,Caida_Presion_kPa,Caudal_Q_Ls,Espesor_Torta_mm,Porosidad_eps,Relacion_m,Resistencia_alpha_m_kg\n';
+      for (let i = 1; i <= 25; i++) {
+        const v = V_max * i / 25;
+        const mc = c_eff * v;
+        let dp_pa, alpha, t_s, q_ls, dpc_pa;
+        if (state.opMode === 'const_dp') {
+          const dp_set = Math.max(1000, state.dP_kPa * 1000);
+          const q_filt_max = (A * 1.45e-3 * state.qFactor) * (c0 / Math.max(1e-9, c_eff));
+          alpha = alphaAt(dp_set);
+          const q_hyd = (A * dp_set) / (state.mu * ((alpha * mc) / A + state.Rm));
+          const q_act = Math.min(q_hyd, q_filt_max);
+          dp_pa = state.mu * (q_act / A) * ((alpha * mc) / A + state.Rm);
+          dpc_pa = Math.max(1, dp_pa - state.mu * (q_act / A) * state.Rm);
+          alpha = alphaAt(dpc_pa);
+          const kp = (state.mu * alpha * c_eff) / (A * A * dp_set);
+          const b = (state.mu * state.Rm) / (A * dp_set);
+          t_s = (kp / 2) * v * v + b * v;
+          q_ls = q_act * 1000;
+        } else {
+          const dPm = state.mu * Qset * state.Rm / A;
+          const Ccake = (state.mu * Qset / A) * (alphaAt(dP0) * mc / A);
+          dpc_pa = Ccake > 0 ? Math.pow(Ccake / Math.pow(dP0, state.s_comp), 1 / (1 - state.s_comp)) : 0;
+          dp_pa = Math.min(P_MAX, dPm + dpc_pa);
+          alpha = alphaAt(Math.max(1, dp_pa - dPm));
+          const q_act = dp_pa >= P_MAX ? (A * P_MAX) / (state.mu * (state.Rm + (alpha * mc) / A)) : Qset;
+          t_s = v / Math.max(1e-9, q_act);
+          q_ls = q_act * 1000;
+        }
+        const eps = Math.max(0.18, state.eps0 * Math.pow(Math.max(1, dpc_pa) / dP0, -0.12 * state.s_comp));
+        const m_now = 1 + (state.rho_f / state.rho_p) * (eps / Math.max(0.05, 1 - eps));
+        const lc_mm = (mc / (state.rho_p * (1 - eps) * A)) * 1000;
+        csv += `${i},${state.opMode},${v.toFixed(4)},${t_s.toFixed(2)},${(t_s / v).toFixed(2)},${(dp_pa / 1000).toFixed(1)},${q_ls.toFixed(3)},${lc_mm.toFixed(2)},${eps.toFixed(3)},${m_now.toFixed(2)},${alpha.toExponential(3)}\n`;
+      }
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `filtro_prensa_v22_${state.opMode}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+    }
+
+    function updateUI() {
+      const p = state.progress;
+
+      document.getElementById('progressBadge').textContent = `${p.toFixed(0)}%`;
+      document.getElementById('val-progress').textContent = `${p.toFixed(1)} %`;
+
+      const s1 = document.getElementById('step-1');
+      const s2 = document.getElementById('step-2');
+      const s3 = document.getElementById('step-3');
+      const s4 = document.getElementById('step-4');
+
+      s1.className = p <= 58
+        ? 'rounded-lg p-1 border border-sky-400 bg-sky-100/90 transition-all shadow-sm'
+        : 'rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all';
+      s2.className = (p > 58 && p <= 74)
+        ? 'rounded-lg p-1 border border-cyan-400 bg-cyan-100/90 transition-all shadow-sm'
+        : 'rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all';
+      s3.className = (p > 74 && p <= 85)
+        ? 'rounded-lg p-1 border border-indigo-400 bg-indigo-100/90 transition-all shadow-sm'
+        : 'rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all';
+      s4.className = p > 85
+        ? 'rounded-lg p-1 border border-amber-400 bg-amber-100/90 transition-all shadow-sm'
+        : 'rounded-lg p-1 border border-slate-200 bg-white opacity-60 transition-all';
+
+      const valveBadge = document.getElementById('valve-status-badge');
+      const stageEl = document.getElementById('stage-status');
+      if (p <= 22) {
+        valveBadge.textContent = 'V-00 Carga Tanque: ABIERTA • V-01 Prensa: ABIERTA';
+        valveBadge.className = 'px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold';
+        stageEl.textContent = p < FILT0 * 100
+          ? `Entra suspensión a las cámaras… llegando a la tela y subiendo presión • aún sin filtrado`
+          : p < FILL_P * 100
+          ? `Llenando cámaras ${(p / FILL_P).toFixed(0)}% • ΔP = ${state.live_dP_kPa.toFixed(0)} kPa • Q = ${state.Q_Ls.toFixed(1)} L/s • ya sale filtrado ${state.clarity < 80 ? 'TURBIO' : 'limpio'} • empieza la torta (Lc = ${state.Lc_mm.toFixed(1)} mm)`
+          : `Formando torta: Lc = ${state.Lc_mm.toFixed(1)} mm • ΔP = ${state.live_dP_kPa.toFixed(0)} kPa • Q = ${state.Q_Ls.toFixed(1)} L/s • Filtrado ${state.clarity < 80 ? 'TURBIO' : 'limpio'} (${state.clarity.toFixed(0)}% claridad)`;
+      } else if (state.phaseName === 'lavado') {
+        valveBadge.textContent = 'V-00 CERRADA • V-01 CERRADA • V-02 Agua Lavado: ABIERTA';
+        valveBadge.className = 'px-2.5 py-1 rounded-lg bg-cyan-100 border border-cyan-300 text-cyan-900 text-[11px] font-bold';
+        stageEl.textContent = `Lavado en cámaras (Q = ${state.Q_Ls.toFixed(2)} L/s): Tanque de suspensión aislado`;
+      } else if (state.phaseName === 'soplado') {
+        valveBadge.textContent = 'V-00 CERRADA • V-01 CERRADA • V-02 Aire Comprimido: ABIERTA';
+        valveBadge.className = 'px-2.5 py-1 rounded-lg bg-indigo-100 border border-indigo-300 text-indigo-900 text-[11px] font-bold';
+        stageEl.textContent = `Soplado con aire (Q = ${state.Q_Ls.toFixed(2)} L/s): Deshidratación final de torta`;
+      } else if (state.phaseName === 'descarga') {
+        valveBadge.textContent = 'V-00 / V-01 / V-02 CERRADAS • Pistón en retracción';
+        valveBadge.className = 'px-2.5 py-1 rounded-lg bg-slate-200 border border-slate-400 text-slate-800 text-[11px] font-bold';
+        stageEl.textContent = 'Apertura secuencial placa por placa — Descarga sobre banda transportadora';
+      } else if (state.opMode === 'const_q') {
+        valveBadge.textContent = 'V-00 CERRADA • V-01 Suspensión: ABIERTA • V-02 Lavado: CERRADA';
+        valveBadge.className = 'px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold';
+        stageEl.textContent = `Caudal Constante: Lc = ${state.Lc_mm.toFixed(1)} mm • ΔP sube a ${state.live_dP_kPa.toFixed(0)} kPa`;
+      } else {
+        valveBadge.textContent = 'V-00 CERRADA • V-01 Suspensión: ABIERTA • V-02 Lavado: CERRADA';
+        valveBadge.className = 'px-2.5 py-1 rounded-lg bg-amber-100 border border-amber-300 text-amber-900 text-[11px] font-bold';
+        stageEl.textContent = `Filtración: Lc = ${state.Lc_mm.toFixed(1)} mm • Descarga al receptor (${state.clarity.toFixed(1)}%)`;
+      }
+
+      document.getElementById('kpi-lc').textContent = `${state.Lc_mm.toFixed(1)} / ${PRESS_SPEC.maxLc} mm`;
+      document.getElementById('kpi-clarity').textContent = `${state.clarity.toFixed(1)} %`;
+      document.getElementById('kpi-dp-live').textContent = state.opMode === 'const_dp'
+        ? `${state.live_dP_kPa.toFixed(1)} / ${state.dP_set_kPa.toFixed(0)} kPa`
+        : `${state.live_dP_kPa.toFixed(1)} / ${PRESS_SPEC.maxP_kPa} kPa`;
+      document.getElementById('kpi-flow').textContent = state.opMode === 'const_q'
+        ? `${state.Q_Ls.toFixed(2)} (${state.Q_target_Ls.toFixed(2)}) L/s`
+        : `${state.Q_Ls.toFixed(2)} L/s`;
+      document.getElementById('kpi-feed-flow').textContent = `${state.Qfeed_Ls.toFixed(2)} L/s`;
+      document.getElementById('kpi-vol').textContent = `${state.V.toFixed(2)} m³`;
+      document.getElementById('kpi-mc').textContent = `${state.mc.toFixed(1)} kg`;
+      document.getElementById('kpi-time').textContent = `${state.t_sec.toFixed(1)} s`;
+      document.getElementById('mb-solids').textContent = `${state.Ms_feed.toFixed(1)} kg`;
+      document.getElementById('mb-m-live').textContent = state.m_ratio.toFixed(2);
+      document.getElementById('mb-liquid').textContent = `${state.MliquidRet.toFixed(1)} kg`;
+      document.getElementById('mb-filtrate').textContent = `${state.V.toFixed(2)} m³`;
+      document.getElementById('mb-feed').textContent = `${state.Vfeed.toFixed(2)} m³`;
+      document.getElementById('mb-closure').textContent = `Cierre de volumen: V_alim − (V + V_torta) = ${state.volBalanceErr.toFixed(4)} m³ (retención 100%).`;
+      document.getElementById('kpi-kp').textContent = state.Kp.toFixed(1);
+      document.getElementById('kpi-b').textContent = state.B.toFixed(2);
+      document.getElementById('kpi-alpha').textContent = state.alpha.toExponential(1);
+      document.getElementById('dyn-eps').textContent = state.eps.toFixed(3);
+      document.getElementById('dyn-eps-change').textContent = `Inicial: ${state.eps0.toFixed(3)} • Δε = ${(state.eps - state.eps0).toFixed(3)}`;
+      document.getElementById('dyn-alpha').textContent = state.alpha.toExponential(2);
+      const alphaRatio = state.alpha0 > 0 ? state.alpha / state.alpha0 : 0;
+      document.getElementById('dyn-alpha-change').textContent = `${alphaRatio.toFixed(2)} × α₀ (referencia)`;
+      document.getElementById('dyn-compact').textContent = `${state.compactionPct.toFixed(1)} %`;
+      document.getElementById('dyn-dpc').textContent = `${state.dPc_kPa.toFixed(1)} kPa`;
+      document.getElementById('dyn-compaction-bar').style.width = `${state.compactionPct.toFixed(1)}%`;
+      if (state.opMode === 'const_dp') {
+        document.getElementById('dyn-mode-note').textContent = state.pumpLimited
+          ? `⚠️ Bomba al límite (${state.Q_target_Ls.toFixed(2)} L/s): el caudal está restringido por la bomba y la ΔP real (${state.live_dP_kPa.toFixed(1)} kPa) es menor a la consigna (${state.dP_set_kPa} kPa).`
+          : `✓ ΔP consigna alcanzada (${state.live_dP_kPa.toFixed(1)} kPa): el caudal hidráulico cae progresivamente conforme aumenta el espesor Lc.`;
+      } else {
+        document.getElementById('dyn-mode-note').textContent = state.pressureLimited
+          ? `⚠️ Techo de presión alcanzado (${PRESS_SPEC.maxP_kPa} kPa): el caudal real (${state.Q_Ls.toFixed(2)} L/s) se reduce respecto al objetivo (${state.Q_target_Ls.toFixed(2)} L/s) para no sobrepresurizar la prensa.`
+          : `✓ Q objetivo sostenido (${state.Q_Ls.toFixed(2)} L/s): la caída de presión ΔP sube con el crecimiento de la torta hasta un máximo admisible de ${PRESS_SPEC.maxP_kPa} kPa.`;
+      }
+      document.getElementById('left-dyn-eps').textContent = state.eps.toFixed(3);
+      document.getElementById('left-dyn-alpha').textContent = state.alpha.toExponential(2);
+      document.getElementById('left-dyn-compact').textContent = `${state.compactionPct.toFixed(1)}%`;
+      document.getElementById('left-dyn-dpc').textContent = `${state.dPc_kPa.toFixed(1)} kPa`;
+
+      if (state.showGradient) {
+        document.getElementById('gradient-info').innerHTML =
+          `Porosidad media ε: <strong class="text-amber-700 mono">${state.eps.toFixed(2)}</strong> • En Rm ε': <strong class="text-rose-700 mono">${state.eps_interface.toFixed(2)}</strong>`;
+      }
+    }
+
+    function setOpMode(mode) {
+      state.opMode = mode;
+      state.baselineSeries = [];
+      const btnDp = document.getElementById('mode-const-dp');
+      const btnQ = document.getElementById('mode-const-q');
+
+      if (mode === 'const_dp') {
+        btnDp.className = 'py-1 px-2 rounded text-[11px] font-bold bg-sky-600 text-white transition shadow-sm';
+        btnQ.className = 'py-1 px-2 rounded text-[11px] font-bold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('label-dp').textContent = 'Caída de Presión (ΔP)';
+        document.getElementById('chart-title').textContent = 'Recta Lineal de Ruth';
+        document.getElementById('chart-axes').textContent = 't/V vs V';
+      } else {
+        btnQ.className = 'py-1 px-2 rounded text-[11px] font-bold bg-rose-600 text-white transition shadow-sm';
+        btnDp.className = 'py-1 px-2 rounded text-[11px] font-bold text-slate-600 hover:text-slate-900 transition';
+        document.getElementById('label-dp').textContent = 'Presión de referencia (ΔP₀)';
+        document.getElementById('chart-title').textContent = 'Curva Presión vs Tiempo';
+        document.getElementById('chart-axes').textContent = 'ΔP (kPa) vs t (s)';
+      }
+      // El control está disponible en ambos regímenes:
+      // en ΔP constante fija el límite de alimentación de la bomba;
+      // en Q constante fija el caudal de filtrado objetivo.
+      const sq = document.getElementById('slider-q');
+      sq.disabled = false;
+      sq.closest('.space-y-2 > div').style.opacity = 1;
+      document.getElementById('label-q').textContent = mode === 'const_dp'
+        ? 'Caudal máx. de alimentación' : 'Caudal de filtrado objetivo';
+      document.getElementById('q-control-note').textContent = mode === 'const_dp'
+        ? 'Límite de la bomba de alimentación. Si limita el flujo, la presión real será menor que la consigna.'
+        : 'En este modo el control fija el caudal de filtrado; la presión requerida se calcula.';
+      state.tRef = null;
+    }
+
+    function togglePressureGradient() {
+      state.showGradient = !state.showGradient;
+      const btn = document.getElementById('btn-gradient');
+      const legend = document.getElementById('gradient-legend');
+      btn.textContent = state.showGradient ? '🌡️ Gradiente P: ON' : '🌡️ Gradiente P: OFF';
+      btn.className = state.showGradient
+        ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-rose-100 text-rose-800 border border-rose-400 transition'
+        : 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-300 hover:bg-slate-200 transition';
+      legend.classList.toggle('hidden', !state.showGradient);
+    }
+
+    function setCameraView(viewKey) {
+      const v = PRESS_SPEC.views[viewKey] || PRESS_SPEC.views.general;
+      camAnim.goalPos.set(...v.pos);
+      camAnim.goalTarget.set(...v.target);
+      camAnim.active = true;
+    }
+
+    function toggleLabels() {
+      state.showLabels = !state.showLabels;
+      document.getElementById('btn-labels').textContent = state.showLabels ? '🏷 Etiquetas: ON' : '🏷 Etiquetas: OFF';
+    }
+
+    function togglePlay() {
+      state.playing = !state.playing;
+      const btn = document.getElementById('btn-play');
+      btn.textContent = state.playing ? '⏸ Pausar' : '▶ Reanudar';
+      btn.className = state.playing
+        ? 'py-1.5 px-3 rounded-lg text-xs font-bold bg-emerald-600 hover:bg-emerald-500 text-white transition shadow-sm'
+        : 'py-1.5 px-3 rounded-lg text-xs font-bold bg-sky-600 hover:bg-sky-500 text-white transition shadow-sm';
+    }
+
+    function resetSim() {
+      state.progress = 0;
+      document.getElementById('slider-progress').value = 0;
+    }
+
+    document.getElementById('val-q').textContent = `${(PRESS_SPEC.area * 1.45 * state.qFactor).toFixed(2)} L/s`;
+    document.getElementById('slider-progress').addEventListener('input', e => { state.progress = parseFloat(e.target.value); });
+    document.getElementById('slider-dp').addEventListener('input', e => {
+      state.dP_kPa = parseFloat(e.target.value);
+      document.getElementById('val-dp').textContent = `${state.dP_kPa} kPa`;
+    });
+    document.getElementById('slider-q').addEventListener('input', e => {
+      state.qFactor = parseFloat(e.target.value);
+      const baseFlow = PRESS_SPEC.area * 1.45;
+      const shownFlow = baseFlow * state.qFactor;
+      document.getElementById('val-q').textContent = `${shownFlow.toFixed(2)} L/s`;
+    });
+    document.getElementById('slider-c').addEventListener('input', e => {
+      state.c_kgm3 = parseFloat(e.target.value);
+      document.getElementById('val-c').textContent = `${state.c_kgm3} kg/m³`;
+    });
+    document.getElementById('slider-mu').addEventListener('input', e => {
+      const mPas = parseFloat(e.target.value);
+      state.mu = mPas * 0.001;
+      document.getElementById('val-mu').textContent = `${mPas.toFixed(1)} mPa·s`;
+    });
+    document.getElementById('slider-dp-part').addEventListener('input', e => {
+      const um = parseFloat(e.target.value);
+      state.Dp = um * 1e-6;
+      document.getElementById('val-dp-part').textContent = `${um.toFixed(0)} μm`;
+    });
+    document.getElementById('slider-s').addEventListener('input', e => {
+      state.s_comp = parseFloat(e.target.value);
+      document.getElementById('val-s').textContent = state.s_comp.toFixed(2);
+    });
+    document.getElementById('slider-eps').addEventListener('input', e => {
+      state.eps0 = parseFloat(e.target.value);
+      state.m_ratio0 = 1 + (state.rho_f / state.rho_p) * (state.eps0 / Math.max(0.05, 1 - state.eps0));
+      state.m_ratio = state.m_ratio0;
+      const mSlider = document.getElementById('slider-m');
+      if (mSlider) {
+        const clampedM = Math.min(3.0, Math.max(1.1, state.m_ratio0));
+        mSlider.value = clampedM.toFixed(2);
+        document.getElementById('val-m').textContent = clampedM.toFixed(2);
+        const numBox = mSlider.parentNode.querySelector('input[type=number]');
+        if (numBox) numBox.value = clampedM.toFixed(2);
+      }
+      document.getElementById('val-eps').textContent = state.eps0.toFixed(2);
+    });
+    document.getElementById('slider-m').addEventListener('input', e => {
+      state.m_ratio0 = parseFloat(e.target.value);
+      state.m_ratio = state.m_ratio0;
+      // Ajusta ε0 coherente con m0 = 1 + (ρf/ρp)*[ε0/(1-ε0)]
+      const k = ((state.m_ratio0 - 1) * state.rho_p) / Math.max(1, state.rho_f);
+      const derivedEps0 = Math.min(0.75, Math.max(0.22, k / (1 + k)));
+      state.eps0 = derivedEps0;
+      const epsSlider = document.getElementById('slider-eps');
+      if (epsSlider) {
+        epsSlider.value = derivedEps0.toFixed(2);
+        document.getElementById('val-eps').textContent = derivedEps0.toFixed(2);
+        const numBox = epsSlider.parentNode.querySelector('input[type=number]');
+        if (numBox) numBox.value = derivedEps0.toFixed(2);
+      }
+      document.getElementById('val-m').textContent = state.m_ratio0.toFixed(2);
+    });
+
+    window.addEventListener('resize', () => {
+      if (!container) return;
+      camera.aspect = container.clientWidth / container.clientHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(container.clientWidth, container.clientHeight);
+    });
+
+
+    function togglePanel(side) {
+      const el = document.getElementById(side === 'left' ? 'panel-left' : 'panel-right');
+      el.classList.toggle(side === 'left' ? '-translate-x-full' : 'translate-x-full');
+    }
+    // Secciones plegables dentro de cada panel
+    document.querySelectorAll('#panel-left > div, #panel-right > div').forEach(card => {
+      const head = card.firstElementChild; if (!head) return;
+      head.style.cursor = 'pointer';
+      const arrow = document.createElement('span'); arrow.textContent = '▾'; arrow.className = 'ml-1 text-slate-500 text-xs';
+      head.appendChild(arrow);
+      head.addEventListener('click', ev => {
+        if (ev.target.closest('button')) return;
+        const closed = arrow.textContent === '▾';
+        arrow.textContent = closed ? '▸' : '▾';
+        [...card.children].slice(1).forEach(c => c.classList.toggle('hidden', closed));
+      });
+    });
+    // Casillas para escribir el valor exacto
+    document.querySelectorAll('#panel-left input[type=range]').forEach(r => {
+      if (r.id === 'slider-progress') return;
+      const n = document.createElement('input');
+      n.type = 'number'; n.min = r.min; n.max = r.max; n.step = r.step; n.value = r.value;
+      n.className = 'w-16 shrink-0 rounded border border-slate-300 px-1 py-0.5 text-[11px] mono text-right';
+      const wrap = document.createElement('div'); wrap.className = 'flex items-center gap-2';
+      r.parentNode.insertBefore(wrap, r); wrap.appendChild(r); wrap.appendChild(n);
+      r.addEventListener('input', () => { n.value = r.value; });
+      n.addEventListener('change', () => {
+        const v = Math.min(parseFloat(r.max), Math.max(parseFloat(r.min), parseFloat(n.value) || 0));
+        r.value = v; n.value = r.value; r.dispatchEvent(new Event('input'));
+      });
+    });
+    ['left','right'].forEach(side => {
+      const el = document.getElementById('panel-' + side);
+      const x = document.createElement('button');
+      x.textContent = '✕ Cerrar panel'; x.className = 'self-end px-2 py-1 rounded-lg text-[11px] font-bold bg-slate-200 hover:bg-slate-300 text-slate-800';
+      x.onclick = () => togglePanel(side); el.prepend(x);
+    });
+    // La gráfica y las ecuaciones se muestran debajo del simulador
+    if (window.parent !== window) {
+      document.getElementById('ruthChart').closest('.rounded-xl').classList.add('hidden');
+      [...document.querySelectorAll('#panel-right > div')].forEach(c => { if (c.textContent.includes('Ecuaciones McCabe')) c.classList.add('hidden'); });
+    }
+
+    function hexToCss(h) { return '#' + h.toString(16).padStart(6, '0'); }
+    function applyVisuals(v) {
+      if (!v) return;
+      VIS.slurry = v.slurry; VIS.filtrate = v.filtrate;
+      VIS.slurryDark = new THREE.Color(v.slurry).multiplyScalar(0.78).getHex();
+      const ct = createCakeTextures(v.cakeBg, v.cakePal, v.grain[0], v.grain[1]);
+      [MAT.filterCake].forEach(m => { m.map = ct.map; m.bumpMap = ct.bumpMap; m.needsUpdate = true; });
+      MAT.filterCake.roughness = v.rough ?? 0.88;
+      const css = hexToCss(v.slurry);
+      const pcols = v.particles.map(hexToCss);
+      v = { ...v, liquid: new THREE.Color(v.liquid).lerp(new THREE.Color(v.slurry), 0.55).getHex() };
+      MAT.slurryStream.map = slurryFlowTex = createSuspensionTexture(hexToCss(v.liquid), pcols, v.texGrain[0], v.texGrain[1], v.texCount);
+      MAT.slurryStream.emissive.setHex(v.slurry).multiplyScalar(0.15); MAT.slurryStream.opacity = v.opacity ?? 0.82; MAT.slurryStream.needsUpdate = true;
+      MAT.chamberFluidPool.map = slurryFlowTex; MAT.chamberFluidPool.needsUpdate = true;
+      const tankTex = createSuspensionTexture(hexToCss(v.liquid), pcols, v.texGrain[0] * 0.5, v.texGrain[1] * 0.5, v.texCount * 2);
+      tankTex.repeat.set(4, 3);
+      MAT.tankSlurryPool.map = tankTex; MAT.tankSlurryPool.opacity = v.psize < 0.014 ? Math.min(v.turbid ?? 0.9, 0.62) : (v.turbid ?? 0.9); MAT.tankSlurryPool.needsUpdate = true;
+      VIS.coarse = v.psize >= 0.014;
+      if (rig && rig.sediment) { rig.sediment.visible = (v.sediment ?? 0) > 0; rig.sediment.scale.y = Math.max(0.01, v.sediment ?? 0); }
+      MAT.particle.color.setHex(0xffffff); MAT.particle.roughness = v.rough ?? 0.8;
+      const _c = new THREE.Color();
+      PARTICLE_SETS.forEach(m => { for (let i = 0; i < m.count; i++) m.setColorAt(i, _c.setHex(v.particles[i % v.particles.length])); if (m.instanceColor) m.instanceColor.needsUpdate = true; }); MAT.particle.needsUpdate = true;
+      VIS.psize = v.psize;
+      MAT.filtrateStream.map = filtrateFlowTex = createContinuousLiquidTexture('#ffffff', 'rgba(255,255,255,0.6)', 'rgba(0,0,0,0.10)');
+      MAT.filtrateStream.emissive.setHex(v.filtrate).multiplyScalar(0.35); MAT.filtrateStream.needsUpdate = true;
+      MAT.filtratePool.emissive.setHex(v.filtrate).multiplyScalar(0.3);
+      MAT.tankSlurryPool.color.setHex(0xffffff);
+      if (window.tankSurfaceMat) window.tankSurfaceMat.color.setHex(VIS.slurryDark);
+      document.getElementById('fluid-swatch').style.background = css;
+    }
+
+    const fluidSelect = document.getElementById('fluid-select');
+    const FLUIDS_DATA = [
+  { id: "caco3", name: "Carbonato de calcio en agua", liquid: "Agua", solid: "CaCO₃ precipitado", industry: "Pigmentos, papel", cake: "Incompresible, firme", note: "Caso clásico de laboratorio (McCabe, ej. 29.1). La torta casi no cambia con la presión, por eso la gráfica t/V vs V es una recta limpia.", mode: "const_dp", c: 45, mu: 1.0, dp: 18, s: 0.2, eps: 0.45, m: 1.6, dP: 250, visuals: { turbid: 0.95, liquid: 0xf4f3ee, particles: [0xffffff, 0xf3f2ec, 0xdedad0], psize: 0.010, texGrain: [1.5, 3.5], texCount: 2600, slurry: 0xf7f6f1, filtrate: 0xbae6fd, cakeBg: "#f4f1ea", cakePal: ["rgba(255,255,255,0.95)", "rgba(200,190,170,0.8)", "rgba(140,125,100,0.6)"], grain: [0.6, 2.4] } },
+  { id: "diatom", name: "Tierra diatomácea en agua", liquid: "Agua", solid: "Diatomita (ayuda filtrante)", industry: "Precapa, clarificación", cake: "Muy porosa, rígida", note: "Partículas grandes y huecas: resistencia específica muy baja. Se usa como precapa para proteger la tela de sólidos finos.", mode: "const_dp", c: 30, mu: 1.0, dp: 30, s: 0.05, eps: 0.62, m: 2.4, dP: 200, visuals: { turbid: 0.9, sediment: 0.3, liquid: 0xc8c0b0, particles: [0xb9ae98, 0x948a77, 0xd3cab6], psize: 0.014, texGrain: [2, 5], texCount: 1500, slurry: 0xa99f8c, filtrate: 0xcffafe, cakeBg: "#cfc6b4", cakePal: ["rgba(255,251,235,0.9)", "rgba(214,204,180,0.8)", "rgba(170,158,130,0.6)"], grain: [0.8, 3.6] } },
+  { id: "kaolin", name: "Arcilla caolín en agua", liquid: "Agua", solid: "Caolín", industry: "Cerámica, minería", cake: "Moderadamente compresible", note: "Partículas laminares y finas. Al subir la presión la torta se compacta y el caudal no aumenta en proporción.", mode: "const_dp", c: 60, mu: 1.1, dp: 10, s: 0.55, eps: 0.35, m: 1.9, dP: 450, visuals: { turbid: 0.97, liquid: 0xf1bd9a, particles: [0xf5c6a5, 0xd98b62, 0xb46a46], psize: 0.008, texGrain: [1, 2.5], texCount: 3500, opacity: 0.9, slurry: 0xe39a72, filtrate: 0xe0f2fe, cakeBg: "#e2a882", cakePal: ["rgba(255,248,230,0.85)", "rgba(210,180,130,0.8)", "rgba(160,125,80,0.6)"], grain: [0.3, 1.1], rough: 0.6 } },
+  { id: "alooh", name: "Hidróxido de aluminio (gel)", liquid: "Agua", solid: "Al(OH)₃ coloidal", industry: "Tratamiento de aguas", cake: "Altamente compresible", note: "Lodo gelatinoso. Conviene filtrar a caudal constante: con presión alta la torta se sella y la filtración casi se detiene.", mode: "const_q", c: 25, mu: 1.2, dp: 8, s: 0.8, eps: 0.3, m: 2.9, dP: 400, visuals: { turbid: 0.85, liquid: 0xdbe7f3, particles: [0xffffff, 0xe2e8f0, 0xcbd5e1], psize: 0.009, texGrain: [3, 8], texCount: 700, opacity: 0.7, slurry: 0xdfe6ee, filtrate: 0xdbeafe, cakeBg: "#e8eef6", cakePal: ["rgba(255,255,255,0.8)", "rgba(186,210,235,0.7)", "rgba(120,150,190,0.5)"], grain: [0.3, 1.0], rough: 0.35 } },
+  { id: "sugar", name: "Cristales de azúcar en jarabe", liquid: "Jarabe (melaza)", solid: "Sacarosa cristalina", industry: "Azucarera", cake: "Granular, incompresible", note: "La viscosidad del jarabe domina la resistencia: aunque la torta es muy permeable, el filtrado sale lento.", mode: "const_dp", c: 80, mu: 4.5, dp: 40, s: 0.1, eps: 0.5, m: 1.3, dP: 300, visuals: { turbid: 0.8, sediment: 0.5, liquid: 0xb45309, particles: [0xffffff, 0xfef9c3, 0xfde68a], psize: 0.020, texGrain: [3, 6], texCount: 900, slurry: 0x9a4a0e, filtrate: 0xd97706, cakeBg: "#fde7b0", cakePal: ["rgba(255,255,255,0.95)", "rgba(253,230,138,0.85)", "rgba(217,119,6,0.55)"], grain: [1.6, 4.6], rough: 0.4 } },
+  { id: "yeast", name: "Levadura en mosto", liquid: "Mosto / cerveza", solid: "Células de levadura", industry: "Cervecería, alimentos", cake: "Compresible, deformable", note: "Las células se deforman bajo presión. Se trabaja a presión baja y casi siempre con ayuda filtrante.", mode: "const_q", c: 20, mu: 1.8, dp: 9, s: 0.7, eps: 0.3, m: 2.6, dP: 150, visuals: { turbid: 0.95, liquid: 0xd9a441, particles: [0xf3e2c0, 0xd6b285, 0xa47b4b], psize: 0.008, texGrain: [1, 2.5], texCount: 3000, opacity: 0.88, slurry: 0xc9a06a, filtrate: 0xf2b134, cakeBg: "#c8a27a", cakePal: ["rgba(222,190,150,0.8)", "rgba(180,140,100,0.7)", "rgba(140,100,60,0.5)"], grain: [0.4, 1.4], rough: 0.55 } },
+  { id: "fe", name: "Óxido de hierro en salmuera", liquid: "Salmuera", solid: "Fe₂O₃ / Fe(OH)₃", industry: "Metalurgia, química", cake: "Densa, semicompresible", note: "Alta carga de sólidos: los marcos se llenan rápido y el ciclo queda limitado por la capacidad de la prensa.", mode: "const_dp", c: 100, mu: 1.3, dp: 15, s: 0.4, eps: 0.4, m: 1.7, dP: 350, visuals: { turbid: 0.96, sediment: 0.4, liquid: 0x9fb6c2, particles: [0x7c2d12, 0xb45309, 0x451a03], psize: 0.011, texGrain: [1.5, 3.5], texCount: 2600, slurry: 0x9a3412, filtrate: 0xfde68a, cakeBg: "#7c2d12", cakePal: ["rgba(69,26,3,0.8)", "rgba(154,52,18,0.7)", "rgba(194,65,12,0.55)"], grain: [0.6, 2.8] } },
+  { id: "sand", name: "Arena sílica en agua", liquid: "Agua", solid: "Arena (SiO₂)", industry: "Construcción, minería, pozos", cake: "Granular gruesa, incompresible", note: "Granos grandes y duros: la torta es muy permeable y el agua sale casi limpia. Sedimenta rápido, por eso el tanque necesita agitación.", mode: "const_dp", c: 110, mu: 1.0, dp: 45, s: 0.0, eps: 0.4, m: 1.2, dP: 100, visuals: { turbid: 0.55, sediment: 1, liquid: 0x8fd3ea, particles: [0xe8c98f, 0xb08850, 0x6b5135, 0xf5e6c8], psize: 0.026, texGrain: [3, 7], texCount: 1100, opacity: 0.7, slurry: 0xc2a878, filtrate: 0xa5f3fc, cakeBg: "#d6b98c", cakePal: ["rgba(245,222,179,0.95)", "rgba(160,120,70,0.85)", "rgba(90,70,50,0.7)"], grain: [1.8, 5.2], rough: 0.95 } },
+];
+    const sliderVals = f => ({ "slider-c": f.c, "slider-mu": f.mu, "slider-dp-part": f.dp, "slider-s": f.s, "slider-eps": f.eps, "slider-m": f.m, "slider-dp": f.dP });
+    const isStandalone = window.parent === window;
+    function applyFluidLocal(f, restart) {
+      applyVisuals(f.visuals);
+      fluidSelect.value = f.id;
+      setOpMode(f.mode);
+      for (const [id, v] of Object.entries(sliderVals(f))) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.value = v;
+        el.dispatchEvent(new Event('input'));
+      }
+      if (restart) { resetSim(); if (!state.playing) togglePlay(); }
+    }
+    if (isStandalone) fluidSelect.innerHTML = FLUIDS_DATA.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+    fluidSelect.addEventListener('change', () => {
+      const f = FLUIDS_DATA.find(x => x.id === fluidSelect.value);
+      if (!f) return;
+      if (isStandalone) applyFluidLocal(f, true);
+      else window.parent.postMessage({ type: 'pick-fluid', id: f.id }, '*');
+    });
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (d && d.type === 'init-fluids') {
+        fluidSelect.innerHTML = d.fluids.map(f => `<option value="${f.id}">${f.name}</option>`).join('');
+        if (d.active) fluidSelect.value = d.active;
+      }
+    });
+    setInterval(() => {
+      window.parent.postMessage({
+        type: 'sim-data', series: state.chartSeries.map(p => ({ x: p.x, y: p.y })),
+        title: document.getElementById('chart-title').textContent, axes: document.getElementById('chart-axes').textContent,
+        kp: document.getElementById('kpi-kp').textContent, b: document.getElementById('kpi-b').textContent,
+        alpha: document.getElementById('kpi-alpha').textContent,
+      }, '*');
+    }, 400);
+    window.addEventListener('message', e => {
+      const d = e.data;
+      if (!d || d.type !== 'set-fluid') return;
+      applyVisuals(d.visuals);
+      if (d.id) fluidSelect.value = d.id;
+      if (d.mode) setOpMode(d.mode);
+      for (const [id, v] of Object.entries(d.values || {})) {
+        const el = document.getElementById(id);
+        if (!el) continue;
+        el.value = v;
+        el.dispatchEvent(new Event('input'));
+      }
+      resetSim();
+      if (!state.playing) togglePlay();
+    });
+    window.parent.postMessage({ type: 'sim-ready' }, '*');
+
+    // =========================================================================
+    //  MÓDULO DE REALIDAD AUMENTADA (WebXR Hit-Test + Respaldo Cámara en Vivo)
+    // =========================================================================
+    const arState = {
+      active: false,
+      mode: 'none', // 'webxr' | 'camera' | 'none'
+      session: null,
+      hitTestSource: null,
+      hitTestSourceRequested: false,
+      placed: false,
+      userScale: 0.16, // Escala inicial (~1.6 m de largo en espacio real)
+      userRotY: 0,
+      camStream: null,
+      touchPrevX: 0,
+      touchPrevDist: 0
+    };
+
+    // Retícula 3D de colocación en superficie (WebXR)
+    const arReticle = new THREE.Group();
+    const reticleRing = new THREE.Mesh(
+      new THREE.RingGeometry(0.14, 0.19, 36).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x10b981, side: THREE.DoubleSide })
+    );
+    const reticleDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.04, 24).rotateX(-Math.PI / 2),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    arReticle.add(reticleRing, reticleDot);
+    arReticle.matrixAutoUpdate = false;
+    arReticle.visible = false;
+    scene.add(arReticle);
+
+    // Sombra de contacto suave bajo la prensa en AR (sin piso gris opaco)
+    const arShadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(13.5, 5.2).rotateX(-Math.PI / 2),
+      new THREE.ShadowMaterial({ opacity: 0.28 })
+    );
+    arShadowPlane.position.set(-0.9, -2.35, 0.3);
+    arShadowPlane.receiveShadow = true;
+    arShadowPlane.visible = false;
+    machineGroup.add(arShadowPlane);
+
+    function setAREnvironment(enabled, isCameraFallback = false) {
+      arState.active = enabled;
+      const hud = document.getElementById('ar-hud');
+      const fallbackBanner = document.getElementById('ar-fallback-banner');
+      const btnLabel = document.getElementById('btn-ar-label');
+      const videoEl = document.getElementById('ar-camera-video');
+
+      hud.classList.toggle('hidden', !enabled);
+      btnLabel.textContent = enabled ? 'Salir de AR' : 'Ver en Realidad Aumentada (AR)';
+
+      if (enabled) {
+        scene.background = null;
+        scene.fog = null;
+        floor.visible = false;
+        grid.visible = false;
+        arShadowPlane.visible = true;
+        renderer.domElement.style.background = 'transparent';
+        container.classList.remove('bg-slate-200');
+        container.classList.add('bg-transparent');
+
+        if (isCameraFallback) {
+          arState.mode = 'camera';
+          fallbackBanner.classList.remove('hidden');
+          document.getElementById('ar-status-text').textContent = '📷 Cámara AR activa — Equipo proyectado en tu entorno';
+          machineGroup.visible = true;
+          machineGroup.position.set(0, -0.35, -3.2);
+          machineGroup.scale.setScalar(0.32);
+          machineGroup.rotation.set(0.08, -0.25, 0);
+          arState.userScale = 0.32;
+          arState.userRotY = -0.25;
+          controls.enabled = false;
+        } else {
+          arState.mode = 'webxr';
+          fallbackBanner.classList.add('hidden');
+          document.getElementById('ar-status-text').textContent = '🎯 Mueve el dispositivo apuntando al piso o mesa para detectar superficie';
+          machineGroup.visible = false;
+          machineGroup.scale.setScalar(arState.userScale);
+          arState.placed = false;
+        }
+      } else {
+        arState.mode = 'none';
+        arState.placed = false;
+        arReticle.visible = false;
+        fallbackBanner.classList.add('hidden');
+        if (videoEl) {
+          videoEl.classList.add('hidden');
+          videoEl.srcObject = null;
+        }
+        if (arState.camStream) {
+          arState.camStream.getTracks().forEach(t => t.stop());
+          arState.camStream = null;
+        }
+        scene.background = new THREE.Color(0xe2e8f0);
+        scene.fog = new THREE.FogExp2(0xe2e8f0, 0.010);
+        floor.visible = true;
+        grid.visible = true;
+        arShadowPlane.visible = false;
+        container.classList.add('bg-slate-200');
+        container.classList.remove('bg-transparent');
+        machineGroup.visible = true;
+        machineGroup.position.set(0, 0, 0);
+        machineGroup.rotation.set(0, 0, 0);
+        machineGroup.scale.set(1, 1, 1);
+        controls.enabled = true;
+        setCameraView('general');
+      }
+    }
+
+    function placeModelInAR() {
+      if (!arState.active) return;
+      if (arState.mode === 'webxr' && arReticle.visible) {
+        const hitPos = new THREE.Vector3().setFromMatrixPosition(arReticle.matrix);
+        // Eleva el modelo de modo que las patas (y = -2.35 local) apoyen sobre el plano detectado
+        machineGroup.position.set(hitPos.x, hitPos.y + 2.35 * arState.userScale, hitPos.z);
+        machineGroup.rotation.set(0, arState.userRotY, 0);
+        machineGroup.scale.setScalar(arState.userScale);
+        machineGroup.visible = true;
+        arState.placed = true;
+        document.getElementById('ar-status-text').textContent = '✅ Filtro prensa fijado en superficie (usa Escala/Rotar o toca otra zona)';
+      } else if (arState.mode === 'camera') {
+        machineGroup.position.set(0, -0.35, -3.2);
+        machineGroup.rotation.set(0.08, -0.25, 0);
+        arState.userRotY = -0.25;
+        document.getElementById('ar-status-text').textContent = '✅ Posición centrada en pantalla';
+      }
+    }
+
+    function scaleARModel(factor) {
+      if (!arState.active) return;
+      arState.userScale = THREE.MathUtils.clamp(arState.userScale * factor, 0.05, 1.2);
+      machineGroup.scale.setScalar(arState.userScale);
+      if (arState.mode === 'webxr' && arState.placed && arReticle.visible) {
+        const hitPos = new THREE.Vector3().setFromMatrixPosition(arReticle.matrix);
+        machineGroup.position.y = hitPos.y + 2.35 * arState.userScale;
+      }
+    }
+
+    function rotateARModel(deltaRad) {
+      if (!arState.active) return;
+      arState.userRotY += deltaRad;
+      machineGroup.rotation.y = arState.userRotY;
+    }
+
+    // Gestos táctiles para modo Cámara AR de respaldo
+    container.addEventListener('touchstart', e => {
+      if (arState.mode !== 'camera') return;
+      if (e.touches.length === 1) {
+        arState.touchPrevX = e.touches[0].clientX;
+      } else if (e.touches.length === 2) {
+        arState.touchPrevDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+      }
+    }, { passive: true });
+
+    container.addEventListener('touchmove', e => {
+      if (arState.mode !== 'camera') return;
+      if (e.touches.length === 1) {
+        const dx = e.touches[0].clientX - arState.touchPrevX;
+        arState.touchPrevX = e.touches[0].clientX;
+        rotateARModel(dx * 0.012);
+      } else if (e.touches.length === 2 && arState.touchPrevDist > 0) {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        scaleARModel(dist / arState.touchPrevDist);
+        arState.touchPrevDist = dist;
+      }
+    }, { passive: true });
+
+    async function startCameraFallbackAR() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          throw new Error('Navegador sin acceso a cámara');
+        }
+        const stream = await navigator.mediaDevices.getUserMedia({
+          video: { facingMode: { ideal: 'environment' } },
+          audio: false
+        });
+        arState.camStream = stream;
+        const videoEl = document.getElementById('ar-camera-video');
+        videoEl.srcObject = stream;
+        await videoEl.play();
+        videoEl.classList.remove('hidden');
+        setAREnvironment(true, true);
+      } catch (err) {
+        alert('No se pudo iniciar WebXR ni acceder a la cámara (' + err.message + '). Abre este archivo en Chrome/Safari móvil con permisos de cámara o HTTPS/localhost.');
+        setAREnvironment(false);
+      }
+    }
+
+    async function toggleARMode() {
+      if (arState.active) {
+        await exitARMode();
+        return;
+      }
+      // 1. Intentar WebXR inmersivo (ARCore / WebXR nativo con detección de planos)
+      if (navigator.xr && navigator.xr.isSessionSupported) {
+        try {
+          const supported = await navigator.xr.isSessionSupported('immersive-ar');
+          if (supported) {
+            const session = await navigator.xr.requestSession('immersive-ar', {
+              requiredFeatures: ['hit-test'],
+              optionalFeatures: ['dom-overlay'],
+              domOverlay: { root: document.body }
+            });
+            arState.session = session;
+            arState.hitTestSource = null;
+            arState.hitTestSourceRequested = false;
+
+            renderer.xr.setReferenceSpaceType('local');
+            await renderer.xr.setSession(session);
+            setAREnvironment(true, false);
+
+            const controller = renderer.xr.getController(0);
+            controller.addEventListener('select', () => {
+              if (arReticle.visible) placeModelInAR();
+            });
+            scene.add(controller);
+
+            session.addEventListener('end', () => {
+              arState.session = null;
+              arState.hitTestSource = null;
+              arState.hitTestSourceRequested = false;
+              setAREnvironment(false);
+            });
+            return;
+          }
+        } catch (xrErr) {
+          console.warn('WebXR AR no disponible, pasando a cámara en vivo:', xrErr);
+        }
+      }
+      // 2. Respaldo universal: Cámara trasera en vivo + overlay 3D interactivo
+      await startCameraFallbackAR();
+    }
+
+    async function exitARMode() {
+      if (arState.session) {
+        try { await arState.session.end(); } catch (_) {}
+        arState.session = null;
+      }
+      setAREnvironment(false);
+    }
+
+    let lastTime = performance.now();
+    function renderLoop(now, frame) {
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (state.playing) state.timeAnim += dt;
+
+      updatePhysics(dt);
+      update3DScene(dt);
+      renderRuthChart();
+      updateUI();
+
+      // Procesamiento de Hit-Test WebXR en cada fotograma AR
+      if (arState.mode === 'webxr' && frame) {
+        const refSpace = renderer.xr.getReferenceSpace();
+        const session = renderer.xr.getSession();
+        if (!arState.hitTestSourceRequested && session) {
+          session.requestReferenceSpace('viewer').then(viewerSpace => {
+            session.requestHitTestSource({ space: viewerSpace }).then(source => {
+              arState.hitTestSource = source;
+            });
+          });
+          arState.hitTestSourceRequested = true;
+        }
+        if (arState.hitTestSource && refSpace) {
+          const hitTestResults = frame.getHitTestResults(arState.hitTestSource);
+          if (hitTestResults.length > 0) {
+            const hit = hitTestResults[0];
+            const pose = hit.getPose(refSpace);
+            if (pose) {
+              arReticle.visible = true;
+              arReticle.matrix.fromArray(pose.transform.matrix);
+              if (!arState.placed) {
+                document.getElementById('ar-status-text').textContent = '🟢 Superficie detectada — Toca la pantalla o pulsa "Fijar Aquí"';
+              }
+            }
+          } else {
+            arReticle.visible = false;
+          }
+        }
+      } else if (!arState.active) {
+        controls.update();
+      }
+
+      if (autoSpin3D && !arState.active) {
+        machineGroup.rotation.y += dt * 0.45;
+      }
+      updateProjectedLabels();
+      renderer.render(scene, camera);
+    }
+
+    let autoSpin3D = false;
+    function toggleAutoSpin() {
+      autoSpin3D = !autoSpin3D;
+      const lbl = document.getElementById('btn-spin-label');
+      if (lbl) lbl.textContent = autoSpin3D ? 'Giro 3D: ON' : 'Giro 3D: OFF';
+    }
+    function openCodeModal() {
+      const pre = document.getElementById('code-modal-pre');
+      if (pre && !pre.textContent) {
+        pre.textContent = document.documentElement.outerHTML;
+      }
+      document.getElementById('code-modal').classList.remove('hidden');
+    }
+    function closeCodeModal() {
+      document.getElementById('code-modal').classList.add('hidden');
+    }
+    function copySourceCode() {
+      const text = document.documentElement.outerHTML;
+      navigator.clipboard?.writeText(text);
+    }
+
+
+    // =========================================================================
+    //  PORTADA DE PRESENTACIÓN (QR + MARCADOR HIRO + MODO RA / 3D)
+    // =========================================================================
+    function getRaShareUrl() {
+      try {
+        const u = new URL(window.location.href);
+        u.searchParams.set('modo', 'ra');
+        return u.toString();
+      } catch (_) {
+        return window.location.href.split('?')[0] + '?modo=ra';
+      }
+    }
+
+    function initPortalQR() {
+      const qrBox = document.getElementById('portal-qrcode');
+      const urlLabel = document.getElementById('portal-qr-url');
+      if (!qrBox) return;
+      const raUrl = getRaShareUrl();
+      if (urlLabel) urlLabel.textContent = raUrl;
+      qrBox.innerHTML = '';
+      if (typeof QRCode !== 'undefined') {
+        new QRCode(qrBox, {
+          text: raUrl,
+          width: 184,
+          height: 184,
+          colorDark: '#0f172a',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.M
+        });
+      }
+    }
+
+    function openPrintableHiro() {
+      const win = window.open('', '_blank', 'width=640,height=720');
+      if (!win) {
+        alert('Permite las ventanas emergentes para abrir el marcador Hiro listo para imprimir.');
+        return;
+      }
+      win.document.write(`<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <title>Marcador Hiro — Filtro Prensa RA</title>
+  <style>
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column;
+      align-items: center; justify-content: center; font-family: system-ui, sans-serif;
+      background: #ffffff; color: #0f172a; gap: 18px;
+    }
+    .frame { padding: 24px; border: 2px dashed #cbd5e1; border-radius: 16px; }
+    button {
+      padding: 10px 20px; border: none; border-radius: 10px; background: #0284c7;
+      color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    }
+    @media print { .no-print { display: none; } .frame { border: none; } }
+  </style>
+</head>
+<body>
+  <div class="frame">
+    <svg width="340" height="340" viewBox="0 0 200 200" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0" y="0" width="200" height="200" fill="#000000"/>
+      <rect x="44" y="44" width="112" height="112" fill="#ffffff"/>
+      <text x="100" y="148" text-anchor="middle" fill="#000000"
+            font-family="Arial, Helvetica, sans-serif" font-weight="900" font-size="47" letter-spacing="-1">Hiro</text>
+    </svg>
+  </div>
+  <div class="no-print" style="text-align:center;">
+    <p style="font-size:13px;color:#475569;margin-bottom:10px;">Apunta la cámara en modo <strong>Usar cámara (RA)</strong> hacia este marcador.</p>
+    <button onclick="window.print()">🖨️ Imprimir marcador Hiro</button>
+  </div>
+</body>
+</html>`);
+      win.document.close();
+    }
+
+    function showPortalScreen() {
+      if (arState.active) exitARMode();
+      const portal = document.getElementById('portal-screen');
+      if (portal) portal.classList.remove('hidden');
+      initPortalQR();
+    }
+
+    async function launchSimulatorMode(mode) {
+      const portal = document.getElementById('portal-screen');
+      if (portal) portal.classList.add('hidden');
+      if (mode === 'ra') {
+        await toggleARMode();
+      } else {
+        if (arState.active) await exitARMode();
+        setCameraView('general');
+      }
+    }
+
+    window.onload = function () {
+      buildPressMachine();
+      setCameraView('general');
+      if (isStandalone) applyFluidLocal(FLUIDS_DATA[0], false);
+      initPortalQR();
+      renderer.setAnimationLoop(renderLoop);
+
+      // Si se abre escaneando el QR (?modo=ra), entra directo a Realidad Aumentada
+      try {
+        const params = new URLSearchParams(window.location.search);
+        if (params.get('modo') === 'ra') {
+          launchSimulatorMode('ra');
+        }
+      } catch (_) {}
+    };
+  </script>
+  <!-- MODAL VISOR DE CÓDIGO PARA PRESENTACIÓN -->
+  <div id="code-modal" class="hidden fixed inset-0 z-50 bg-slate-950/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 text-slate-100 border border-slate-700 rounded-2xl shadow-2xl w-full max-w-5xl max-h-[86vh] flex flex-col overflow-hidden">
+      <div class="flex items-center justify-between px-4 py-3 border-b border-slate-800 bg-slate-950">
+        <div class="flex items-center gap-2">
+          <span class="text-sm font-extrabold text-emerald-400">💻 Código Fuente — Filtro Prensa V22 (3D + Giro + AR)</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="copySourceCode()" class="px-3 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-bold">
+            📋 Copiar código
+          </button>
+          <button onclick="closeCodeModal()" class="px-3 py-1 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-bold">
+            ✕ Cerrar
+          </button>
+        </div>
+      </div>
+      <pre id="code-modal-pre" class="flex-1 overflow-auto p-4 text-xs mono text-emerald-200 leading-relaxed select-text"></pre>
+    </div>
+  </div>
+
+</body>
+</html>
